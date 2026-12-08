@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { ArrowRight, ArrowUpRight, FileVideo, FileJson, Image as ImageIcon } from "lucide-react";
-import { docsPath, githubUrl } from "../../site.config";
+import { backendRevision, docsPath, githubUrl } from "../../site.config";
 import { CodeBlock } from "../components";
 import { Playground } from "../product/playground";
 import { ProductPreview } from "../product/preview";
@@ -30,7 +30,7 @@ function Capabilities() {
     <div className="capability-row"><span className="capability-number">01</span><h3>Authenticate the intent.</h3><div><p>Register media with a project API key. Receive an asset-specific, single-use upload token that is separate from your project credentials.</p><span className="technical-label">Project ownership · Expiring upload tokens</span></div></div>
     <div className="capability-row"><span className="capability-number">02</span><h3>Ingest the source.</h3><div><p>Stream MP4 bytes with a matching declared size. Validate the upload and store the source file before scheduling processing work.</p><span className="technical-label">MP4 only · Maximum 100 MiB · Raw binary upload</span></div></div>
     <div className="capability-row"><span className="capability-number">03</span><h3>Let workers process it.</h3><div><p>BullMQ dispatches background jobs. FFprobe extracts metadata for internal persistence; FFmpeg generates a JPEG thumbnail for authenticated retrieval.</p><span className="technical-label">Independent jobs · Asset and thumbnail state</span></div></div>
-    <p className="capability-footnote">Metadata persistence is implemented; a comprehensive public metadata response is not exposed by this revision. Transcoding is development work outside the committed flow shown here.</p>
+    <p className="capability-footnote">Workers can also create smaller MP4s. See <Link to="/docs/api/get-rendition/">rendition downloads</Link> for supported profiles and output states.</p>
   </section>;
 }
 
@@ -38,7 +38,7 @@ function DeveloperExperience() {
   return <section className="landing-section developer-section" id="developer-experience" aria-labelledby="developer-title">
     <div className="section-heading"><div><p className="section-index">03 / Developer experience</p><h2 id="developer-title">Two steps.<br />Two different credentials.</h2></div><p>First, your application registers the upload. Then the file is sent using its own upload token. Your project key stays on your server.</p></div>
     <ApiExample components={{ pre: CodeBlock }} />
-    <p className="source-note">Examples checked against <a href={`${githubUrl}/blob/4899210e659864a2026b13b7d3c558e92da08780/src/modules/media/media.service.ts`}>committed source <code>4899210</code><ArrowUpRight size={12} aria-hidden="true" /></a>. These examples are illustrative, not executable. The separate playground uses the local Phase 8C browser API.</p>
+    <p className="source-note">These examples use placeholders. Follow the <Link to="/docs/getting-started/first-upload/">first upload walkthrough</Link> to run the requests against your local API.</p>
   </section>;
 }
 
@@ -47,7 +47,13 @@ function GettingStarted() {
     <div><p className="section-index">05 / Getting started</p><h2 id="getting-started-title">Start with the source.</h2><p>Explore the code and documentation before running Lumen locally. Bring PostgreSQL, Redis and FFmpeg/FFprobe; run the API, publisher and workers separately.</p>
       <div className="landing-actions"><Link to={docsPath} className="button button-primary">Open documentation<ArrowRight size={16} aria-hidden="true" /></Link><a href={githubUrl} className="text-link">Explore the repository<ArrowUpRight size={14} aria-hidden="true" /></a></div>
     </div>
-    <aside className="project-status" id="project-status" aria-labelledby="project-status-title"><span className="technical-label">Project status</span><h3 id="project-status-title">Early development</h3><p>Capabilities described here exist in source; they have not been runtime-verified for this website.</p><ul><li>Clean-checkout onboarding is not yet verified. An imported local-storage module is absent from the inspected commit.</li><li>A supported project/API-key provisioning walkthrough is still needed.</li><li>The setup guide documents these blockers; a complete local walkthrough is not yet runtime-verified.</li></ul><a href={`${githubUrl}/tree/4899210e659864a2026b13b7d3c558e92da08780`} className="text-link">Inspect the referenced revision<ArrowUpRight size={13} aria-hidden="true" /></a></aside>
+    <aside className="project-status" id="project-status" aria-labelledby="project-status-title">
+      <span className="technical-label">Project status</span>
+      <h3 id="project-status-title">Early development</h3>
+      <p>The docs cover local setup, API keys, and file processing. The playground needs your own running API and Clerk configuration.</p>
+      <Link to="/docs/project/development-status/" className="text-link">Read the development status<ArrowUpRight size={13} aria-hidden="true" /></Link>
+      <p>Backend source: <a href={`${githubUrl}/tree/${backendRevision}`}><code>{backendRevision.slice(0, 7)}</code></a></p>
+    </aside>
   </section>;
 }
 

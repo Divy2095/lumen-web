@@ -1,0 +1,42 @@
+# GET media rendition
+
+GET /v1/media/:id/renditions/:profile downloads a completed MP4 rendition.
+
+## Request
+
+Use the asset ID and a profile whose entry in [the asset response](/docs/api/get-media/#transcoding-fields) includes a `url`. Supported profile names are `360p`, `480p`, `720p`, and `1080p`.
+
+Send the project API key as `Authorization: Bearer <key>` or `x-api-key`. Clerk session tokens and upload tokens do not authorize this route.
+
+```bash
+curl --fail -sS \
+  'http://127.0.0.1:3000/v1/media/ASSET_ID/renditions/360p' \
+  -H 'Authorization: Bearer PROJECT_API_KEY' \
+  --output rendition-360p.mp4
+```
+
+Replace `ASSET_ID` and `PROJECT_API_KEY` with your asset ID and project key. Use `360p` only if that rendition exists. For a local shell example that keeps the key out of command arguments, see [first upload](/docs/getting-started/first-upload/#inspect-and-retrieve).
+
+## Success response
+
+HTTP 200 with a binary `video/mp4` body, `Content-Length` for the complete file, and `Cache-Control: no-store`. The route sends the full file even if you include a `Range` header.
+
+## Errors
+
+<div className="docs-table" tabIndex={0} role="region" aria-label="Scrollable reference table">
+<table>
+<thead><tr><th scope="col">Status / error</th><th scope="col">Condition</th></tr></thead>
+<tbody>
+<tr><td>400 <code>validation_error</code></td><td>The asset ID is not a UUID.</td></tr>
+<tr><td>401 <code>unauthorized</code></td><td>The key is missing, invalid, expired, or revoked.</td></tr>
+<tr><td>403 <code>project_inactive</code></td><td>The key belongs to an inactive project.</td></tr>
+<tr><td>404 <code>media_asset_not_found</code></td><td>The asset is missing or belongs to another project.</td></tr>
+<tr><td>404 <code>rendition_not_found</code></td><td>The profile is unknown, has no rendition for this asset, or the stored file is missing.</td></tr>
+<tr><td>409 <code>rendition_processing</code></td><td>The rendition is still queued or running.</td></tr>
+<tr><td>409 <code>rendition_failed</code></td><td>The rendition job failed.</td></tr>
+<tr><td>500 <code>internal_error</code></td><td>An unexpected server error occurred before the response started.</td></tr>
+</tbody>
+</table>
+</div>
+
+The route validates the ID before checking the key. If streaming fails after the response starts, the connection can end without a JSON error.

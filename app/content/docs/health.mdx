@@ -26,6 +26,4 @@ The route sets `Cache-Control: no-store, no-cache, must-revalidate, proxy-revali
 
 ## Errors
 
-The handler has no deliberate domain-error branch. Unexpected application errors are subject to the central sanitized 500 handler; connection failures may produce no HTTP response. There are no route-specific body or authentication errors to invent here. For database readiness, use [GET ready](/docs/api/ready/).
-
-These examples describe source behavior; no backend request was executed for this documentation.
+The handler defines no route-specific errors. If the API is unreachable, you may receive no HTTP response. For database readiness, use [GET ready](/docs/api/ready/).

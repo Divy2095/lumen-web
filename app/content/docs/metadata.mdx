@@ -1,10 +1,10 @@
 # Metadata extraction
 
-FFprobe extracts metadata in a background job and the worker persists it internally.
+The worker uses FFprobe to read the uploaded video and saves the results in PostgreSQL.
 
 ## Extracted data
 
-The committed FFprobe service reads the stored file and validates a video stream, positive dimensions, a video codec and a usable duration. It parses duration, dimensions, codecs, frame rate and bitrate; audio metadata is optional. The worker persists database columns and raw metadata. Missing audio alone is not the same as missing video.
+FFprobe reads duration, dimensions, codecs, frame rate, and bitrate. A valid video stream is required; audio is optional. Rotation also affects the dimensions used to select rendition profiles.
 
 The service rejects invalid/corrupt media or absent video, and bounds subprocess execution/output. Upload-time MP4 brand inspection is a different validation layer. A successfully ingested asset is not proof that extraction will succeed.
 
@@ -12,8 +12,6 @@ The service rejects invalid/corrupt media or absent video, and bounds subprocess
 
 `FFPROBE_PATH` defaults to `ffprobe`. `FFPROBE_TIMEOUT_MS` defaults to 10000 and `FFPROBE_MAX_BUFFER_BYTES` to 1048576. They are read by the worker-side service; configuring only a separately launched API process does not configure your workers.
 
-## Public API limitation
+## Where metadata is available
 
-The committed `MediaAssetPublic` serializer does not return duration, dimensions, codecs, frame rate, bitrate or raw metadata as general asset fields. Do not build a client expecting those fields merely because extraction stores them. There is no committed public metadata-query endpoint beyond the documented asset response.
-
-Rotation/transcoding extensions in local uncommitted work are excluded. See [development status](/docs/project/development-status/) and [GET media response fields](/docs/api/get-media/#response-fields).
+The [project-key asset response](/docs/api/get-media/#response-fields) does not return source duration, dimensions, codecs, frame rate, bitrate, or raw FFprobe output. The Clerk-authenticated status endpoint at `/v1/browser/media/:id` returns those technical fields in a `technical` object used by the local playground. Fields can be `null` before extraction completes or when a value is unavailable.

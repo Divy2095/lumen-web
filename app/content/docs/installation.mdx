@@ -1,28 +1,25 @@
 # Installation and configuration
 
-Inspect and configure the selected backend revision without assuming that a clean checkout can run.
-
-<Callout title="Onboarding is blocked at this baseline">The committed code imports a local storage-service module that is absent from the commit. The commands below describe repository preparation, not a verified complete installation. Read the known issues before starting services.</Callout>
+Clone the backend, install its locked dependencies, and configure it for local development.
 
 ## Inspect the revision
 
-In your own development checkout, obtain the backend and select the documented revision if it is available there. Remote availability of the exact local commit was not tested by this website task.
+With the [required tools](/docs/getting-started/prerequisites/) installed, run these commands in Bash from a directory where you want a new checkout:
 
 ```bash
 git clone https://github.com/Divy2095/Lumen.git
 cd Lumen
-git checkout 4899210e659864a2026b13b7d3c558e92da08780
+git checkout --detach 7becbbf61c6a57bf11eeb1dd19a83276a4972e06
 npm ci
 cp .env.example .env
 ```
 
-Stop before treating this as runnable: verify that the storage dependency is included in a supported revision. This documentation does not provide a replacement module or a command to bypass the missing dependency. See [known limitations](/docs/project/known-limitations/).
-
 ## Prepare the environment
 
-Edit `.env` yourself. Use the same newly chosen local password for Compose's `POSTGRES_PASSWORD` and the application's `PGPASSWORD`. Never copy a real credential from source comments, screenshots or tests.
+Edit `.env` in the backend checkout. For a fresh local database, set both `POSTGRES_PASSWORD` and `PGPASSWORD` to the same password. For an existing database, use its current password; changing the file does not rotate it. Set `HOST=127.0.0.1` to keep the API on your machine.
 
-```bash
+```dotenv
+HOST=127.0.0.1
 POSTGRES_DB=lumen
 POSTGRES_USER=lumen
 POSTGRES_PASSWORD=<choose-a-local-password>
@@ -36,7 +33,7 @@ REDIS_PORT=6379
 REDIS_PASSWORD=
 ```
 
-Angle-bracket values are editing placeholders, not executable shell syntax. The existing npm scripts load `.env` using Node's env-file option. Configuration names/defaults below come from source, not a claim that arbitrary values have been tested.
+Replace the angle-bracket values in the file. Keep `.env` out of Git; the backend npm scripts load it for you.
 
 ## Configuration reference
 
@@ -47,4 +44,4 @@ Angle-bracket values are editing placeholders, not executable shell syntax. The 
 </table>
 </div>
 
-The supplied Redis container has no password configuration. Setting only the application `REDIS_PASSWORD` would not configure that container; keep service and client settings aligned. Continue to [infrastructure and migrations](/docs/getting-started/infrastructure/) only after the missing prerequisite is resolved in a supported backend revision.
+Leave `REDIS_PASSWORD` empty with the included Compose service. If you run a separate Redis instance with authentication, configure the client to match. Next, [start PostgreSQL and Redis and apply migrations](/docs/getting-started/infrastructure/).

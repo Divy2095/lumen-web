@@ -53,13 +53,13 @@ export default function DocsLayout() {
         <nav aria-label="Breadcrumb" className="breadcrumbs"><ol><li><Link to={docsPath}>Docs</Link></li><li><ChevronRight aria-hidden="true" size={12} /><span>{doc.group}</span></li><li><ChevronRight aria-hidden="true" size={12} /><span aria-current="page">{doc.title}</span></li></ol></nav>
         <div className="article-kicker"><span>Developer documentation</span><StatusBadge>Early development</StatusBadge></div>
         <Outlet context={{ headings }} />
-        <section className="document-sources" data-pagefind-ignore aria-label="Source references"><p>Source baseline <code>{backendRevision.slice(0, 7)}</code> · Runtime not verified</p><ul>{doc.sources.map(source => <li key={source}><a href={`${githubUrl}/blob/${backendRevision}/${source}`}>{source}</a></li>)}</ul></section>
+        <section className="document-sources" data-pagefind-ignore aria-label="Source references"><p>Source baseline <code>{backendRevision.slice(0, 7)}</code></p><ul>{doc.sources.map(source => <li key={source}><a href={`${githubUrl}/blob/${backendRevision}/${source}`}>{source}</a></li>)}</ul></section>
         <nav className="article-pagination" aria-label="Article pagination">
           {position > 0 ? <Link to={`/${documents[position - 1].path}/`}><span><ArrowLeft size={15} aria-hidden="true" />Previous</span>{documents[position - 1].title}</Link> : <span />}
           {position < documents.length - 1 && <Link to={`/${documents[position + 1].path}/`}><span>Next<ArrowRight size={15} aria-hidden="true" /></span>{documents[position + 1].title}</Link>}
         </nav>
       </div>
-      <aside className="docs-toc"><nav aria-label="On this page"><h2>On this page</h2>{contents}</nav><p>Committed baseline<br />Runtime not verified</p></aside>
+      <aside className="docs-toc"><nav aria-label="On this page"><h2>On this page</h2>{contents}</nav><p>Committed baseline<br /><Link to="/docs/project/development-status/#runtime-evidence">Verification status</Link></p></aside>
     </div>
     <Modal open={open} onClose={() => setOpen(false)} title="Documentation" className="navigation-modal"><DocumentationNavigation onNavigate={() => setOpen(false)} /></Modal>
   </div>;

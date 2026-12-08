@@ -1,14 +1,14 @@
 # Troubleshooting
 
-Start with the failing boundary and keep credentials and internal paths out of public reports.
+Use the symptom to decide which process or request to check first.
 
 ## API does not start
 
-A missing local-storage-service import is a known clean-checkout blocker in this baseline. Do not repair it through undocumented copy/paste code. Check [known limitations](/docs/project/known-limitations/) and coordinate a supported backend revision. For configuration errors, verify application `PGPASSWORD`, ports and `.env` loading.
+Check the startup log. If PostgreSQL rejects the connection, verify that `PGPASSWORD` matches the password already set on the database. If the API cannot open storage, check that its process can access `STORAGE_BASE_DIR`. See [local configuration](/docs/getting-started/installation/#prepare-the-environment).
 
 ## Database ready, processing idle
 
-`/ready` checks PostgreSQL, not Redis, outbox dispatch, workers, binaries or storage. Confirm the publisher and worker processes are separately running and point at the same services. A healthy database alone cannot cause queued work to execute.
+`/ready` checks PostgreSQL only. Check that the outbox publisher and worker are both running against the same database and Redis instance. If work remains queued, start with the publisher logs; if jobs start and fail, check the worker logs.
 
 ## Upload rejected
 
@@ -24,4 +24,4 @@ If the database becomes unreachable after file commit, the source preserves the 
 
 ## Report a problem
 
-Record the selected commit, failing route/status/error, process role and a minimal sanitized reproduction. Remove keys, tokens, private media, connection strings and sensitive paths. See [contributing](/docs/project/contributing/) rather than assuming a support SLA or disclosure policy exists.
+Include the commit, failing route or process, error, and steps to reproduce. Remove keys, tokens, private media, connection strings, and sensitive paths. See [contributing](/docs/project/contributing/).

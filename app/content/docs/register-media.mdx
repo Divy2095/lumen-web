@@ -1,6 +1,6 @@
 # POST media
 
-POST /v1/media creates a project-owned MP4 upload intent and returns its single-use upload credentials.
+POST /v1/media creates an asset and returns a single-use token and URL for uploading its MP4.
 
 ## Request
 
@@ -22,7 +22,11 @@ The 2048-byte value is illustrative; for an actual upload calculate the real fil
 </table>
 </div>
 
-Only these fields are part of the committed request contract. The schema disallows additional properties; framework validation can remove or reject extra fields depending on its configuration. Do not send unreleased transcoding or job parameters.
+### Transcoding options
+
+The optional `transcoding` object accepts `enabled` (boolean) and `profiles` (array of distinct profile names). Omit the object to use automatic profile selection. Send `{"enabled": false}` or `{"profiles": []}` to skip renditions. An explicit list such as `{"profiles": ["360p", "720p"]}` requests those profiles for evaluation. Supported names are `360p`, `480p`, `720p`, and `1080p`.
+
+Lumen skips a profile if the source already fits inside its dimensions. Unknown or duplicate profiles, unexpected fields inside `transcoding`, and `enabled: false` with a nonempty profile list return `400 bad_request`.
 
 ## Success response
 
@@ -53,7 +57,7 @@ Only these fields are part of the committed request contract. The schema disallo
 </table>
 </div>
 
-No `updated_at`, general extracted metadata or job list is returned by this registration serializer. All values below are illustrative; examples were checked against source, not captured from a running backend. Replace IDs and credentials with your own authorized values. Review [onboarding blockers](/docs/project/known-limitations/) before executing requests.
+If you send `transcoding`, the response includes the validated settings as `transcoding_config`. Registration does not return `updated_at`. Use the returned URL and token for [the upload](/docs/api/upload-media/).
 
 ## Errors
 
@@ -76,4 +80,4 @@ No `updated_at`, general extracted metadata or job list is returned by this regi
 ```
 
 
-Validation/parser failures can occur before the route handler or authentication pre-handler. Messages are branch/framework-specific; the example above is the explicit missing-key response. Registration is not a public idempotent request contract. Continue with [PUT upload](/docs/api/upload-media/).
+Request parsing and schema validation can fail before authentication. If a request times out, Lumen may already have created the asset. Repeating the request can create another one.

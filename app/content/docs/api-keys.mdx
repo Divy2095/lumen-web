@@ -1,10 +1,10 @@
 # API-key authentication
 
-Authenticate server-side registration and retrieval requests using a project-owned secret.
+Use a project API key from your server to register media and retrieve assets or outputs.
 
 ## Send a project key
 
-Use either supported header for registration, asset retrieval or thumbnail retrieval:
+Use either supported header for registration or for retrieving assets, thumbnails, and renditions:
 
 ```bash
 curl --fail-with-body -sS \
@@ -18,7 +18,7 @@ Alternatively send `x-api-key: <project-api-key>`. If an Authorization value sta
 
 Missing/invalid, expired or revoked keys produce 401 `unauthorized`. A valid key attached to an inactive project produces 403 `project_inactive`. Successful authentication sets project context; media queries then restrict ownership. A valid key from another project receives 404 for an asset it cannot access.
 
-Never put the project key in a client-side bundle, public repository, documentation URL or HTML image source. The website cannot issue or recover keys. Review [credential provisioning limitations](/docs/getting-started/credentials/).
+Keep the key on your server. If you need a new key, use the [operator CLI](/docs/getting-started/credentials/).
 
 ## Uploads use a different credential
 

@@ -68,7 +68,7 @@ test('reference tables and long documentation reflow on mobile and both themes',
  const dialog=page.getByRole('dialog',{name:'Documentation',exact:true});
  await dialog.getByRole('link',{name:'Known limitations',exact:true}).click();
  await expect(page.locator('article h1')).toHaveText('Known limitations');
- await expect(page.locator('#missing-storage-implementation')).toBeVisible();
+  await expect(page.locator('#local-storage-only')).toBeVisible();
  await page.goto(basePath+'docs/api/register-media/');
  for(const theme of ['light','dark']){
   await page.getByRole('combobox',{name:'Theme'}).selectOption(theme);

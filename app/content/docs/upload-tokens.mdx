@@ -1,12 +1,12 @@
 # Upload-token authentication
 
-Use the issued credential only for the matching asset upload.
+An upload token authorizes one upload for the asset that issued it.
 
 ## Token scope and lifetime
 
 A successful registration issues `upload_token`, `upload_url` and `upload_expires_at`. The token is scoped to that asset, is stored hashed, and has a one-hour lifetime. Send it using the case-sensitive `Authorization: Bearer ` prefix when uploading raw bytes.
 
-Do not substitute a project API key or use the upload token to retrieve an asset/JPEG. The two credentials protect different boundaries. See [API-key authentication](/docs/guides/api-key-authentication/).
+Use the token for the upload and a [project API key](/docs/guides/api-key-authentication/) for registration and retrieval.
 
 ## When consumption happens
 
@@ -16,4 +16,4 @@ Concurrent upload attempts cannot both claim the same token. Invalid credentials
 
 ## Recovery
 
-Read the response and, if necessary, inspect the asset using a project key. Do not automatically retry a consumed token, assume a failed upload is resumable, or fabricate a token-refresh endpoint. There is no such public workflow in the baseline. Consult [upload errors](/docs/api/upload-media/#errors) and create a fresh registration only as a deliberate application decision.
+If a request fails after the token was claimed, check [the asset](/docs/api/get-media/) with a project key before registering the file again. Lumen does not renew consumed tokens or resume partial uploads. See [upload errors](/docs/api/upload-media/#errors) for failures that can occur before the token is claimed.

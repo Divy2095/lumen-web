@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { basePath, documents } from "../site.config.ts";
+import { backendRevision, basePath, documents } from "../site.config.ts";
 import type { DocumentEntry } from "../app/content/manifest.ts";
 import { markdownHeadings } from "./document-headings.ts";
 
-export const committedApiRoutes = ['GET /health','GET /ready','POST /v1/media','PUT /v1/media/:id/upload','GET /v1/media/:id','GET /v1/media/:id/thumbnail'];
+export const committedApiRoutes = ['GET /health','GET /ready','POST /v1/media','PUT /v1/media/:id/upload','GET /v1/media/:id','GET /v1/media/:id/thumbnail','GET /v1/media/:id/renditions/:profile'];
 function withoutFences(source:string) { let fenced=false;return source.split('\n').filter(line=>{if(/^```/.test(line)){fenced=!fenced;return false;}return !fenced;}).join('\n'); }
 
 export function validateInventory(entries:readonly DocumentEntry[],sources:Map<string,string>,routeFiles:Set<string>) {
@@ -66,7 +66,8 @@ export async function validateOutput(){
     assert(html.includes(doc.title),`Missing rendered title: ${doc.path}`);
     const article=html.match(/<article[^>]*>([\s\S]*?)<\/article>/)?.[1]??'';
     assert(article.includes(doc.description),`Missing prerendered article description: ${doc.path}`);
-    assert(html.includes('Runtime not verified'),`Missing evidence status: ${doc.path}`);
+    assert(html.includes(`Source baseline <code>${backendRevision.slice(0, 7)}</code>`),`Missing source baseline: ${doc.path}`);
+    assert(html.includes(`href="${basePath}docs/project/development-status/#runtime-evidence"`),`Missing verification status link: ${doc.path}`);
     const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]));
     for(const heading of markdownHeadings(sources.get(doc.slug)!))assert(ids.has(heading.id),`Missing rendered anchor ${doc.path}#${heading.id}`);
     pages.set(doc.path,html);
@@ -83,5 +84,5 @@ export async function validateOutput(){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   if(process.argv[2]==='output')await validateOutput();
-  else {await validateSources();console.log(`Validated ${documents.length} source documents and six API contracts.`);}
+  else {await validateSources();console.log(`Validated ${documents.length} source documents and ${committedApiRoutes.length} API contracts.`);}
 }

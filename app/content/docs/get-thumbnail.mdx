@@ -26,7 +26,7 @@ Cache-Control: private, max-age=86400
 [binary JPEG bytes]
 ```
 
-The header spelling/casing and 12345-byte size above are illustrative. No JSON response fields should be parsed from the image body. The URL is an authenticated route, not a signed public storage URL. Inspect [asset state](/docs/api/get-media/) before retrieving.
+Check `thumbnail.status` in the [asset response](/docs/api/get-media/) before downloading. The relative URL requires a project API key.
 
 ## Errors
 
@@ -50,5 +50,3 @@ The header spelling/casing and 12345-byte size above are illustrative. No JSON r
 
 
 A missing stored file uses the same error name with message `Thumbnail file is missing from storage`. The route does not return a 409 for a processing thumbnail; it returns 404. Malformed asset IDs can become sanitized 500s because no UUID parameter schema is declared. A stream failure after headers are sent can terminate the response instead of producing a clean JSON error.
-
-All values below are illustrative; examples were checked against source, not captured from a running backend. Replace IDs and credentials with your own authorized values. Review [onboarding blockers](/docs/project/known-limitations/) before executing requests.

@@ -1,63 +1,67 @@
 # First registration and upload
 
-A conditional walkthrough for developers who already have a working backend and an active project API key.
+Upload an MP4 to your local API and save the generated JPEG thumbnail.
 
-<Callout title="Before you copy these commands">Storage reproducibility and credential provisioning are unresolved in the inspected baseline. This is a source-backed integration example, not a verified clean-checkout walkthrough. Use only your own authorized local API and credentials.</Callout>
+Start the [API, publisher, and worker](/docs/getting-started/running/) and [issue a project key](/docs/getting-started/credentials/). Run the examples in a private Bash terminal. The registration response contains an upload token, so keep it out of shared logs and screenshots.
 
 ## Register the file
 
-Set the backend origin, your project key and a real MP4 file. The maximum accepted registration size is 104,857,600 bytes. Keep this file unchanged between registration and upload.
+Put a valid MP4 named `clip.mp4` in your working directory (maximum 100 MiB). The command measures the file and prompts for your project key without echoing it. Keep the file unchanged until the upload finishes.
 
 ```bash
-LUMEN_ORIGIN='http://localhost:3000'
-LUMEN_API_KEY='<project-api-key>'
+set +x
+export -n LUMEN_API_KEY UPLOAD_TOKEN
+read -r -s -p 'Project API key: ' LUMEN_API_KEY
+printf '\n'
+LUMEN_ORIGIN='http://127.0.0.1:3000'
 FILE='./clip.mp4'
 FILE_SIZE=$(wc -c < "$FILE" | tr -d '[:space:]')
 
-curl --fail-with-body -sS "$LUMEN_ORIGIN/v1/media" \
-  -H "Authorization: Bearer $LUMEN_API_KEY" \
+printf 'Authorization: Bearer %s\n' "$LUMEN_API_KEY" |
+  curl --fail-with-body -sS "$LUMEN_ORIGIN/v1/media" -H @- \
   -H 'Content-Type: application/json' \
   --data "{
     \"original_filename\": \"clip.mp4\",
     \"mime_type\": \"video/mp4\",
-    \"file_size_bytes\": $FILE_SIZE
+    \"file_size_bytes\": $FILE_SIZE,
+    \"transcoding\": {\"enabled\": false}
   }"
 ```
 
-A 201 response provides `id`, `upload_url`, `upload_token` and `upload_expires_at`, along with the asset fields. Copy the real returned values into the next step; see the [complete registration contract](/docs/api/register-media/).
+The API returns HTTP 201 with `id`, `upload_url`, `upload_token`, and `upload_expires_at`. This example disables renditions so you can focus on the thumbnail. See [registration fields](/docs/api/register-media/#request) for transcoding options.
 
 ## Upload the exact bytes
 
 ```bash
-ASSET_ID='<id-from-registration>'
-UPLOAD_URL='/v1/media/<id-from-registration>/upload'
-UPLOAD_TOKEN='<upload_token-from-registration>'
+read -r -p 'Asset ID (id): ' ASSET_ID
+read -r -p 'Relative upload URL (upload_url): ' UPLOAD_URL
+read -r -s -p 'Upload token (upload_token): ' UPLOAD_TOKEN
+printf '\n'
 
-curl --fail-with-body -sS --request PUT \
-  "$LUMEN_ORIGIN$UPLOAD_URL" \
-  -H "Authorization: Bearer $UPLOAD_TOKEN" \
-  -H 'Content-Type: video/mp4' \
-  -H "Content-Length: $FILE_SIZE" \
-  --data-binary "@$FILE"
+printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" |
+  curl --fail-with-body -sS --request PUT "$LUMEN_ORIGIN$UPLOAD_URL" -H @- \
+    -H 'Content-Type: video/mp4' \
+    -H "Content-Length: $FILE_SIZE" \
+    --data-binary "@$FILE"
+unset UPLOAD_TOKEN
 ```
 
-Use the actual relative `upload_url` from registration, not the placeholder path. This is a raw upload, not multipart/form-data. A successful 200 response means ingestion is `ready`; metadata and thumbnail work can still be queued.
+Enter the three values from the registration response. HTTP 200 with `status: "ready"` means Lumen stored the source. The thumbnail can still be processing.
 
 ## Inspect and retrieve
 
 ```bash
-curl --fail-with-body -sS \
-  "$LUMEN_ORIGIN/v1/media/$ASSET_ID" \
-  -H "Authorization: Bearer $LUMEN_API_KEY"
+printf 'Authorization: Bearer %s\n' "$LUMEN_API_KEY" |
+  curl --fail-with-body -sS "$LUMEN_ORIGIN/v1/media/$ASSET_ID" -H @-
 ```
 
-When `thumbnail.status` is `ready`, use your project API key to retrieve the JPEG. Poll with a sensible delay in your own integration; this revision defines no promised processing duration or public rate-limit contract.
+If `thumbnail.status` is `processing`, wait a few seconds and check again. Once it is `ready`, download the JPEG with the project API key:
 
 ```bash
-curl --fail-with-body -sS \
-  "$LUMEN_ORIGIN/v1/media/$ASSET_ID/thumbnail" \
-  -H "Authorization: Bearer $LUMEN_API_KEY" \
-  --output thumbnail.jpg
+printf 'Authorization: Bearer %s\n' "$LUMEN_API_KEY" |
+  curl --fail -sS "$LUMEN_ORIGIN/v1/media/$ASSET_ID/thumbnail" -H @- \
+    --output thumbnail.jpg
+unset LUMEN_API_KEY
 ```
 
-A non-ready thumbnail returns 404, not a successful empty JPEG. Never use the upload token for retrieval. See [processing states](/docs/guides/processing/), [errors](/docs/guides/error-handling/) and [thumbnail retrieval](/docs/api/get-thumbnail/).
+Open `thumbnail.jpg` to check the result. If the thumbnail is missing or failed, see [thumbnail troubleshooting](/docs/guides/troubleshooting/#thumbnail-unavailable).

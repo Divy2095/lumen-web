@@ -89,3 +89,25 @@ short MP4, inspect browser-generated Content-Length/CORS, and verify real
 metadata/JPEG results, cancellation, expired sessions and responsive/keyboard
 behavior. Do not infer this browser acceptance from backend integration results
 or mocked frontend tests. Publication/deployment remains separate approval.
+
+## Phase 8E verification record — Windows 11
+
+Backend source baseline: `7becbbf` plus the Windows test compatibility changes.
+Website baseline: `8da1d9b` plus the documentation and test updates.
+
+| Evidence | Result |
+| --- | --- |
+| Backend automated checks | `npm run typecheck` passed. `npm test`: 354 passed across 30 files, 2,910 assertion calls, zero failures or skips. The real FFmpeg/FFprobe test passed. |
+| Website automated checks | `npm run validate` passed with a temporary offline Clerk override: 61 tests (32 script tests and 29 Playwright tests), zero failures or skips. The build checked 30 documents and seven API contracts. |
+| Confirmed local setup (operator report) | PostgreSQL 17 and Redis 7 were healthy; all four migrations were applied. These were existing development services, not a fresh setup in this review. |
+| Confirmed live browser workflow (operator report) | Real Clerk sign-in and operator identity linking succeeded. Browser registration and MP4 upload succeeded; the backend extracted metadata and generated a thumbnail for a 1920 × 1080, 119.88 FPS, 23.07 MiB video. |
+
+**Remaining manual acceptance:** explicitly inspect wire-level `Content-Length`
+and CORS/preflight headers; verify cancellation during upload and polling,
+expired-session handling, and responsive and keyboard behavior with real Clerk
+enabled. A successful upload does not replace those checks. Fresh installation
+and hosted deployment were not verified.
+
+The live playground still disables transcoding. The real-media backend test
+and the project-key rendition reference do not establish browser rendition
+acceptance. No database-backed integration tests were run for this closure.

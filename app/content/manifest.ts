@@ -3,7 +3,7 @@ export type DocumentEntry = {
   slug: string; path: string; file: string; title: string; group: string;
   description: string; sources: readonly string[]; endpoint?: string;
 };
-export const backendRevision = "4899210e659864a2026b13b7d3c558e92da08780";
+export const backendRevision = "7becbbf61c6a57bf11eeb1dd19a83276a4972e06";
 export const documents: readonly DocumentEntry[] = [
   {
     "slug": "overview",
@@ -11,7 +11,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/overview.tsx",
     "title": "Overview",
     "group": "Introduction",
-    "description": "Lumen is an early-development, API-first video-processing platform that you operate alongside your application.",
+    "description": "Lumen is a video-processing API you run alongside your application.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -27,7 +27,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/concepts.tsx",
     "title": "Core concepts",
     "group": "Introduction",
-    "description": "Separate ownership, ingestion and processing before integrating with the API.",
+    "description": "A project owns your assets and keys. Each asset has an upload state and separate processing results.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -43,7 +43,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/architecture.tsx",
     "title": "System architecture",
     "group": "Introduction",
-    "description": "Follow the boundaries between HTTP ingestion, durable state and asynchronous execution.",
+    "description": "The API stores the upload, PostgreSQL records the work, and background workers process the file.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -61,7 +61,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/prerequisites.tsx",
     "title": "Prerequisites",
     "group": "Getting started",
-    "description": "Prepare an isolated development environment, but review the onboarding blockers before running the backend.",
+    "description": "Install the tools you need to run Lumen and upload a test video locally.",
     "sources": [
       "AGENTS.md",
       "package.json",
@@ -75,7 +75,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/installation.tsx",
     "title": "Installation and configuration",
     "group": "Getting started",
-    "description": "Inspect and configure the selected backend revision without assuming that a clean checkout can run.",
+    "description": "Clone the backend, install its locked dependencies, and configure it for local development.",
     "sources": [
       "package.json",
       ".env.example",
@@ -91,12 +91,15 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/infrastructure.tsx",
     "title": "Infrastructure and migrations",
     "group": "Getting started",
-    "description": "Understand the supplied database and queue services and the migration entry points.",
+    "description": "Start PostgreSQL and Redis, then apply the migrations to your local database.",
     "sources": [
       "compose.yaml",
       "package.json",
       "src/database/migrate-status.ts",
-      "migrations/001_initial_schema.sql"
+      "migrations/001_initial_schema.sql",
+      "migrations/002_add_transcoding_config.sql",
+      "migrations/003_webhook_contract.sql",
+      "migrations/004_webhook_encryption_key_metadata.sql"
     ]
   },
   {
@@ -105,7 +108,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/running.tsx",
     "title": "Running the API and workers",
     "group": "Getting started",
-    "description": "Run three separate processes only after storage, schema and configuration prerequisites are satisfied.",
+    "description": "Start the API, outbox publisher, and worker in separate terminals.",
     "sources": [
       "package.json",
       "src/server.ts",
@@ -118,14 +121,13 @@ export const documents: readonly DocumentEntry[] = [
     "slug": "credentials",
     "path": "docs/getting-started/credentials",
     "file": "routes/docs/credentials.tsx",
-    "title": "Credential provisioning limitations",
+    "title": "Create a project and API key",
     "group": "Getting started",
-    "description": "An active project and usable API key are required, but their creation is not a verified public API.",
+    "description": "Use the backend operator CLI to create a project and issue its first API key.",
     "sources": [
-      "migrations/001_initial_schema.sql",
-      "src/plugins/authenticate.ts",
-      "src/modules/auth/auth.service.ts",
-      "src/modules/media/media.test.ts"
+      "src/modules/auth/provisioning.cli.ts",
+      "src/modules/auth/provisioning.service.ts",
+      "docs/developer-onboarding.md"
     ]
   },
   {
@@ -134,7 +136,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/first-upload.tsx",
     "title": "First registration and upload",
     "group": "Getting started",
-    "description": "A conditional walkthrough for developers who already have a working backend and an active project API key.",
+    "description": "Upload an MP4 to your local API and save the generated JPEG thumbnail.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -150,7 +152,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/api-keys.tsx",
     "title": "API-key authentication",
     "group": "Guides",
-    "description": "Authenticate server-side registration and retrieval requests using a project-owned secret.",
+    "description": "Use a project API key from your server to register media and retrieve assets or outputs.",
     "sources": [
       "src/plugins/authenticate.ts",
       "src/modules/auth/auth.service.ts",
@@ -163,7 +165,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/registration.tsx",
     "title": "Media registration",
     "group": "Guides",
-    "description": "Register an upload intent before streaming bytes.",
+    "description": "Register the file to get its asset ID, upload URL, and upload token.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -178,7 +180,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/upload-tokens.tsx",
     "title": "Upload-token authentication",
     "group": "Guides",
-    "description": "Use the issued credential only for the matching asset upload.",
+    "description": "An upload token authorizes one upload for the asset that issued it.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -193,7 +195,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/uploads.tsx",
     "title": "Streaming MP4 uploads",
     "group": "Guides",
-    "description": "Send raw MP4 bytes with the exact declared length, not a multipart body.",
+    "description": "Send the MP4 file as the request body with the same byte count you registered.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -209,7 +211,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/processing.tsx",
     "title": "Processing lifecycle",
     "group": "Guides",
-    "description": "Treat ingestion, metadata and thumbnail state as independent concerns.",
+    "description": "An asset can be ready while its thumbnail or renditions are still processing.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -226,10 +228,11 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/metadata.tsx",
     "title": "Metadata extraction",
     "group": "Guides",
-    "description": "FFprobe extracts metadata in a background job and the worker persists it internally.",
+    "description": "The worker uses FFprobe to read the uploaded video and saves the results in PostgreSQL.",
     "sources": [
       "src/modules/media/ffprobe.service.ts",
-      "src/modules/media/ffprobe.service.test.ts",
+      "src/modules/browser/browser-media.route.ts",
+      "src/modules/browser/browser-media.service.ts",
       "src/workers/processor.ts",
       "src/modules/media/media.service.ts"
     ]
@@ -240,7 +243,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/thumbnails.tsx",
     "title": "Thumbnail generation and retrieval",
     "group": "Guides",
-    "description": "Background FFmpeg work creates a JPEG; authenticated retrieval serves the current output.",
+    "description": "Check the asset for a ready thumbnail, then download the JPEG with your project key.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -256,7 +259,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/errors.tsx",
     "title": "Error handling",
     "group": "Guides",
-    "description": "Handle route-specific errors and uncertain outcomes rather than assuming every failure is retryable.",
+    "description": "Use the HTTP status and error code to decide whether to fix the request or check the asset.",
     "sources": [
       "src/app.ts",
       "src/modules/media/media.route.ts",
@@ -272,7 +275,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/troubleshooting.tsx",
     "title": "Troubleshooting",
     "group": "Guides",
-    "description": "Start with the failing boundary and keep credentials and internal paths out of public reports.",
+    "description": "Use the symptom to decide which process or request to check first.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -318,7 +321,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/register-media.tsx",
     "title": "POST media",
     "group": "API reference",
-    "description": "POST /v1/media creates a project-owned MP4 upload intent and returns its single-use upload credentials.",
+    "description": "POST /v1/media creates an asset and returns a single-use token and URL for uploading its MP4.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -355,7 +358,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/get-media.tsx",
     "title": "GET media",
     "group": "API reference",
-    "description": "GET /v1/media/:id returns the project-owned asset and optional thumbnail availability.",
+    "description": "GET /v1/media/:id returns ingestion status and any thumbnail or rendition information.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -385,12 +388,27 @@ export const documents: readonly DocumentEntry[] = [
     "endpoint": "GET /v1/media/:id/thumbnail"
   },
   {
+    "slug": "get-rendition",
+    "path": "docs/api/get-rendition",
+    "file": "routes/docs/get-rendition.tsx",
+    "title": "GET media rendition",
+    "group": "API reference",
+    "description": "GET /v1/media/:id/renditions/:profile downloads a completed MP4 rendition.",
+    "sources": [
+      "src/modules/media/media.route.ts",
+      "src/modules/media/media.service.ts",
+      "src/modules/media/transcoding-profiles.ts",
+      "src/modules/media/rendition-http.test.ts"
+    ],
+    "endpoint": "GET /v1/media/:id/renditions/:profile"
+  },
+  {
     "slug": "status",
     "path": "docs/project/development-status",
     "file": "routes/docs/status.tsx",
     "title": "Development status",
     "group": "Project",
-    "description": "Separate committed implementation, local development, plans and runtime verification.",
+    "description": "The current backend supports local MP4 uploads, metadata extraction, thumbnails, and MP4 renditions.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -398,8 +416,10 @@ export const documents: readonly DocumentEntry[] = [
       "src/workers/processor.ts",
       "src/workers/outbox-publisher.ts",
       "src/workers/queue.ts",
-      "Readme.md",
-      "migrations/001_initial_schema.sql"
+      "src/shared/storage/local-storage.service.ts",
+      "src/modules/browser/browser-media.route.ts",
+      "docs/clerk-browser-integration.md",
+      "docs/webhook-endpoint-management.md"
     ]
   },
   {
@@ -408,7 +428,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/roadmap.tsx",
     "title": "Roadmap",
     "group": "Project",
-    "description": "Future directions are not current API capabilities or delivery commitments.",
+    "description": "Planned work includes signed webhook delivery, byte-range downloads, and resumable uploads.",
     "sources": [
       "Readme.md",
       "src/workers/processor.ts",
@@ -421,7 +441,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/contributing.tsx",
     "title": "Contributing",
     "group": "Project",
-    "description": "Prepare a source-specific, sanitized report or proposal without assuming an unverified contribution policy.",
+    "description": "Include the affected revision and enough detail for another developer to reproduce the issue.",
     "sources": [
       "AGENTS.md",
       "package.json",
@@ -434,7 +454,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/stack.tsx",
     "title": "Technology stack",
     "group": "Project",
-    "description": "Understand each component\u2019s responsibility instead of treating a dependency list as a feature list.",
+    "description": "Fastify accepts uploads, PostgreSQL tracks the work, and BullMQ delivers jobs to media workers.",
     "sources": [
       "package.json",
       "compose.yaml",
@@ -450,7 +470,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/limitations.tsx",
     "title": "Known limitations",
     "group": "Project",
-    "description": "Read these constraints before attempting onboarding or relying on an API capability.",
+    "description": "Lumen stores files locally and requires authenticated requests to retrieve outputs.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",

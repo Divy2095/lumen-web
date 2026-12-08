@@ -1,25 +1,29 @@
 # Development status
 
-Separate committed implementation, local development, plans and runtime verification.
+The current backend supports local MP4 uploads, metadata extraction, thumbnails, and MP4 renditions.
 
 ## Documentation baseline
 
-These documents describe local commit `4899210e659864a2026b13b7d3c558e92da08780`. Reading source and tests is evidence of implementation intent and test presence, not a passing backend run. Remote publication of that exact revision and production deployment were not established.
+The setup guide and API reference target backend commit `7becbbf61c6a57bf11eeb1dd19a83276a4972e06`. That revision includes the local filesystem adapter, operator provisioning CLI, and browser routes. The Windows test run used the same revision with local test compatibility changes.
 
 ## Committed implementation
 
-Registration, API-key/ownership checks, single-use upload tokens, MP4 stream inspection, ingestion finalization, transactional jobs/outbox, BullMQ dispatch, metadata persistence, JPEG generation and authenticated asset/thumbnail retrieval have committed source. Health and PostgreSQL readiness routes also exist.
+The project-key API registers files and retrieves assets, thumbnails, and renditions. A separate upload token authorizes the file transfer. Operators use the CLI to issue, rotate, and revoke project keys.
 
-The clean checkout is not self-contained: imported storage-service implementation is absent from the commit. Thus even committed processing code must not be described as verified working from a clean clone.
+The backend also has Clerk-authenticated browser routes for project lookup, registration, processing status, and thumbnail retrieval. They give the playground access to a curated set of metadata without exposing project keys.
 
-## Local uncommitted development
+## Local playground
 
-The inspected working tree contains actual transcoding/profile resolution, scheduling, rendition delivery and a supporting migration that are not part of this commit. Modified FFprobe/worker/media files and new transcoding tests belong to that local development snapshot. They are not current API-reference contracts here.
+Run the playground against your own configured backend. In the website's `.env.local`, set `VITE_CLERK_PUBLISHABLE_KEY` to your Clerk publishable key and `VITE_LUMEN_API_BASE_URL` to the backend origin, for example `http://127.0.0.1:3000`. Keep the project key and Clerk secret out of `VITE_` variables.
+
+In the backend's `.env`, configure `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`, and `CORS_ALLOWED_ORIGINS`. The browser origin (for example, `http://127.0.0.1:5173`) must match both allowlists exactly, including its port. Restart both apps after changing their configuration.
+
+An operator must link the Clerk subject to an existing account with exactly one active project. See the [backend's Clerk integration guide](https://github.com/Divy2095/Lumen/blob/7becbbf61c6a57bf11eeb1dd19a83276a4972e06/docs/clerk-browser-integration.md). The playground accepts MP4 files up to 25 MiB and displays metadata and a thumbnail. It disables transcoding for its uploads.
 
 ## Partial and planned work
 
-Webhook and public idempotency-related tables do not establish a complete HTTP implementation. The committed processor's transcode operation branch is a placeholder. Other future directions are listed separately in the [roadmap](/docs/project/roadmap/), without release dates or guarantees.
+The operator CLI manages webhook endpoint configuration. Workers do not send webhook deliveries yet. See the [roadmap](/docs/project/roadmap/) for other planned work.
 
 ## Runtime evidence
 
-Backend tests were inspected but not run for these docs; some mutate database and local storage. Website type/build/browser tests validate documentation delivery only. Resolve [known limitations](/docs/project/known-limitations/) before claiming a working onboarding flow or production readiness.
+The Windows backend suite passed 354 tests, including a real FFmpeg/FFprobe transcoding test. A separate local browser run confirmed Clerk sign-in, operator identity linking, MP4 registration and upload, metadata, and thumbnail generation. Browser rendition downloads, a fresh installation from a clean checkout, and a hosted deployment were not verified in Phase 8E.

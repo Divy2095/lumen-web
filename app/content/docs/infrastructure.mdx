@@ -1,31 +1,33 @@
 # Infrastructure and migrations
 
-Understand the supplied database and queue services and the migration entry points.
+Start PostgreSQL and Redis, then apply the migrations to your local database.
 
 ## Infrastructure services
 
-In a prepared development checkout, the supplied Compose file defines PostgreSQL 17 and Redis 7 Alpine, both published on loopback. It creates persistent named volumes and health checks. It does not start the API, publisher or media worker.
+From the [configured backend checkout](/docs/getting-started/installation/), start the two services. Compose keeps their data in named volumes and publishes both ports on loopback.
 
 ```bash
-docker compose up -d postgres redis
-docker compose ps
+docker compose --env-file .env -f compose.yaml up -d
+docker compose --env-file .env -f compose.yaml ps
 ```
-
-These commands are documented from configuration and were not executed for this website. Do not run them against an unreviewed environment or assume they resolve the [storage module blocker](/docs/project/known-limitations/).
 
 ## Migration entry points
 
-The package defines the following commands, loading `.env`. Confirm the intended development database before invoking a state-changing migration.
+Review the migration status first. Confirm the connection points to your development database before running `db:migrate`.
 
 ```bash
 npm run db:migrate:status
 npm run db:migrate
 ```
 
-`db:migrate:status` lists migration files and compares them with `pgmigrations`. `db:migrate` invokes node-pg-migrate. The inspected commit contains `001_initial_schema.sql`; a local uncommitted transcoding migration is not part of this baseline. No clean-database migration run was verified here.
+On Windows, if `db:migrate` fails because Node is reading the installed shell shim, use the package's JavaScript entry point instead:
+
+```bash
+node --env-file-if-exists=.env node_modules/node-pg-migrate/bin/node-pg-migrate.js up
+```
+
+The migration runner applies the four migrations in order, starting with `001_initial_schema.sql` and ending with `004_webhook_encryption_key_metadata.sql`. Use the runner instead of executing the SQL files directly: the files also contain rollback sections.
 
 ## Schema and credential boundary
 
-The initial schema includes accounts, identities, projects, API keys, media assets, jobs, attempts, outputs and outbox events. Webhook/idempotency tables also exist, but tables alone do not establish public implementations. Do not infer API operations from table names.
-
-Migrations do not establish a supported credential-provisioning workflow. Before [running the processes](/docs/getting-started/running/), read [credential limitations](/docs/getting-started/credentials/). Do not use destructive volume removal or rollback commands to fix an unknown application failure.
+Migrations create the tables. Use the [operator CLI](/docs/getting-started/credentials/) to create your project and issue its first API key. Then [start the API and workers](/docs/getting-started/running/).

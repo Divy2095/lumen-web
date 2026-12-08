@@ -1,12 +1,10 @@
 # Contributing
 
-Prepare a source-specific, sanitized report or proposal without assuming an unverified contribution policy.
+Include the affected revision and enough detail for another developer to reproduce the issue.
 
 ## Before proposing a change
 
-Read the backend repository's current engineering instructions, selected revision and development status. This website and the backend are independent repositories. A website documentation change is not permission to modify backend files, infrastructure or data.
-
-No dedicated CONTRIBUTING or standalone LICENSE file was found in the inspected tracked tree. The package declares ISC; confirm the project's license and contribution expectations with the maintainer before relying on a broader policy. These docs do not invent a code of conduct, support SLA or security-disclosure channel.
+Use the backend repository for API and worker issues, and the website repository for docs and site issues. For a docs correction, link the page and the source that disagrees with it.
 
 ## Useful issue information
 
@@ -16,6 +14,4 @@ Discuss schema, lifecycle and authentication changes before implementing them. F
 
 ## Backend validation boundary
 
-The package has `typecheck` and `test` scripts. Tests target `lumen_test` and can write database rows and storage; they are not read-only documentation checks. Use an explicitly authorized isolated environment and the backend's database guard. No backend test was run by this website phase, and an ignored module still blocks clean-checkout reproducibility.
-
-Website-only validation commands and evidence are maintained in repository phase reports. Do not claim tests passed unless they were executed in the relevant environment. See [known limitations](/docs/project/known-limitations/).
+The backend's `npm test` runs database-free tests. Integration tests use a disposable PostgreSQL database, Redis, and storage. Follow the [isolated test setup](https://github.com/Divy2095/Lumen/blob/7becbbf61c6a57bf11eeb1dd19a83276a4972e06/docs/isolated-integration-tests.md) instead of running them against your development services.

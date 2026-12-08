@@ -1,6 +1,6 @@
 # Core concepts
 
-Separate ownership, ingestion and processing before integrating with the API.
+A project owns your assets and keys. Each asset has an upload state and separate processing results.
 
 ## Ownership and credentials
 
@@ -12,10 +12,10 @@ Your server uses the project API key. Registration returns a different, single-u
 
 An asset represents the registered file and ingestion state. Registration creates `uploading`; successful ingestion changes it to `ready`. This does not mean that metadata or thumbnails have finished.
 
-Metadata extraction and thumbnail generation are separate jobs, each with attempts and worker ownership. A JPEG output has a storage record and current-version selection. A database state or operation enum does not imply that an HTTP endpoint exists to create, cancel or retry jobs.
+Metadata extraction and thumbnail generation run as separate jobs. When transcoding is enabled, metadata extraction determines which rendition jobs to queue.
 
 ## Output state
 
 Use [asset retrieval](/docs/api/get-media/) to inspect the asset and optional thumbnail information. Queued and processing thumbnail jobs both appear as `thumbnail.status: "processing"`. The thumbnail member can be absent; do not interpret absence as success.
 
-Metadata is persisted internally. The committed public asset serializer does not include the full extracted metadata or a generic job list. Read [processing lifecycle](/docs/guides/processing/) before polling.
+Renditions have their own job statuses and get a download URL when an output is available. See [processing lifecycle](/docs/guides/processing/) for how to check each output.

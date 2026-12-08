@@ -1,12 +1,12 @@
 # Streaming MP4 uploads
 
-Send raw MP4 bytes with the exact declared length, not a multipart body.
+Send the MP4 file as the request body with the same byte count you registered.
 
 ## Transport contract
 
 Use the returned upload URL with PUT and the issued Bearer upload token. `Content-Type` accepts `video/mp4` (including media parameters) or `application/octet-stream`. Both still require MP4 content. A filename or octet-stream header does not enable arbitrary formats.
 
-`Content-Length` is required, positive, integral and equal to the registered file size. Do not use chunked transfer as a substitute or wrap the bytes in multipart/form-data. The maximum is 104,857,600 bytes. See the [complete request example](/docs/getting-started/first-upload/#upload-the-exact-bytes).
+Set `Content-Length` to the exact file size in bytes (maximum 100 MiB). Send the file as-is, without a multipart wrapper or chunked transfer. See the [upload example](/docs/getting-started/first-upload/#upload-the-exact-bytes).
 
 ## Validation boundaries
 

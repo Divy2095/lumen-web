@@ -43,9 +43,9 @@ Register that exact unchanged file first. Token consumption happens when the upl
 }
 ```
 
-The fields are asset/project IDs, ingestion status, filename/MIME, numeric declared/received size and ISO creation/update timestamps. No upload secret is returned again. `ready` means ingestion complete; metadata/thumbnail jobs can remain queued.
+The response omits the upload token. If you supplied transcoding settings at registration, it includes `transcoding_config`. `ready` means Lumen stored the source; metadata and thumbnail work can still be queued.
 
-A recovery branch that confirms an earlier successful database commit can return the public GET asset serialization, including optional thumbnail information. See [GET media](/docs/api/get-media/) for that optional shape. All values below are illustrative; examples were checked against source, not captured from a running backend. Replace IDs and credentials with your own authorized values. Review [onboarding blockers](/docs/project/known-limitations/) before executing requests.
+If the API recovers from an error and confirms the database already saved the upload, it can return the [asset lookup response](/docs/api/get-media/), including any output information available at that point.
 
 ## Errors
 

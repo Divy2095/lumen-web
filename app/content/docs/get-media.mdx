@@ -1,6 +1,6 @@
 # GET media
 
-GET /v1/media/:id returns the project-owned asset and optional thumbnail availability.
+GET /v1/media/:id returns ingestion status and any thumbnail or rendition information.
 
 ## Request
 
@@ -14,7 +14,7 @@ curl --fail-with-body -sS \
 
 ## Success response
 
-200 JSON. This illustrative example shows a current thumbnail output; values are placeholders rather than an observed processing result.
+HTTP 200 with a JSON object. This example shows an asset with a ready thumbnail:
 
 ```json
 {
@@ -48,9 +48,16 @@ curl --fail-with-body -sS \
 </table>
 </div>
 
-Without a current output, queued and processing thumbnail jobs both map to `{"status":"processing"}`; a failed job maps to `{"status":"failed"}`. Other cases omit `thumbnail`. The interface mentions `not_found`, but this is not a promise that a `not_found` object is actually serialized.
+If there is no current thumbnail, queued and running jobs both return `{"status":"processing"}`. A failed job returns `{"status":"failed"}`. Other cases omit the `thumbnail` field.
 
-Ingestion `ready` does not mean the thumbnail or metadata job completed. There is no full public extracted-metadata object, generic job list, transcoding configuration or rendition list in this committed response. See [metadata extraction](/docs/guides/metadata-extraction/).
+### Transcoding fields
+
+- `transcoding_config`: the settings supplied at registration, if any.
+- `transcoding`: present when there are rendition jobs or stored profile results. It contains `renditions` and `skipped` arrays and can include `mode` (`automatic`, `client_selected`, or `disabled`). It can be absent while metadata is pending.
+- `transcoding.renditions`: each entry has a `profile`, `job_id`, and job `status` (`queued`, `processing`, `completed`, `failed`, or `cancelled`). `target_width` and `target_height` can appear before completion. A completed job with a current output includes `url`, `mime_type`, `file_size_bytes`, `version`, and `completed_at`. Actual `width` and `height` appear if stored.
+- `skipped_profiles`: appears when there are skipped profiles. Each entry includes its `profile`, `reason`, and `message`; the same entries appear in `transcoding.skipped` when present.
+
+Asset `status: "ready"` means the upload finished. Check each output separately. Use the returned rendition `url` to [download a completed MP4](/docs/api/get-rendition/). The project-key response does not expose the full [source metadata](/docs/guides/metadata-extraction/).
 
 ## Errors
 
@@ -73,4 +80,4 @@ Ingestion `ready` does not mean the thumbnail or metadata job completed. There i
 ```
 
 
-No UUID parameter schema is declared on this route. Use returned asset IDs; malformed IDs can cause database conversion errors handled as sanitized 500s, rather than a guaranteed 400/404. All values below are illustrative; examples were checked against source, not captured from a running backend. Replace IDs and credentials with your own authorized values. Review [onboarding blockers](/docs/project/known-limitations/) before executing requests.
+Use the asset ID returned at registration. This route does not validate UUIDs before querying PostgreSQL, so a malformed ID can return a sanitized 500.

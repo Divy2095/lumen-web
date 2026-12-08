@@ -1,6 +1,6 @@
 # Thumbnail generation and retrieval
 
-Background FFmpeg work creates a JPEG; authenticated retrieval serves the current output.
+Check the asset for a ready thumbnail, then download the JPEG with your project key.
 
 ## Generation
 
@@ -16,4 +16,4 @@ The worker reads `FFMPEG_PATH` (default `ffmpeg`), `FFMPEG_TIMEOUT_MS` (10000ms)
 
 Poll [GET media](/docs/api/get-media/). `thumbnail.status: "ready"` provides a relative URL plus JPEG properties. A processing/failed thumbnail may have only its status. A missing thumbnail member is not a success signal.
 
-[GET thumbnail](/docs/api/get-thumbnail/) requires the project API key and returns image bytes. It returns 404 when no current output is available or the file is missing. An HTML image URL by itself does not attach a Bearer header; keep authenticated retrieval on the appropriate application boundary. This baseline does not expose a signed public delivery URL.
+[Download the thumbnail](/docs/api/get-thumbnail/) from your server using its project API key. If the output is unavailable or its file is missing, the API returns 404. To show the image in a browser, serve the JPEG through your application without exposing the key.
