@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { PlaygroundProcessing } from '../../app/product/playground-processing';
+import { Playground } from '../../app/product/playground';
 
 function Harness() {
   const [open, setOpen] = useState(true);
@@ -12,4 +13,4 @@ function Harness() {
     {open && <PlaygroundProcessing file={file} getToken={async () => 'test-session'} />}
   </>;
 }
-createRoot(document.getElementById('root')!).render(<Harness />);
+createRoot(document.getElementById('root')!).render(location.search === '?full' ? <Playground /> : <Harness />);

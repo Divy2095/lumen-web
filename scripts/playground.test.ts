@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PlaygroundApi, PlaygroundError, apiOrigin, assetUrl, safeError, validateVideo, maxVideoBytes, type MediaStatus } from '../app/product/playground-api.ts';
-import { pollMedia, ThumbnailUrl, formatMetadata } from '../app/product/playground-flow.ts';
+import { pollMedia, PollingTimeout, processingSummary, ThumbnailUrl, formatMetadata } from '../app/product/playground-flow.ts';
 
 const origin = 'http://127.0.0.1:3000';
 const id = '01900000-0000-7000-8000-000000000001';
@@ -16,6 +16,21 @@ const data = (): MediaStatus => ({
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
 const registration = () => ({ id, upload_url: `/v1/media/${id}/upload`, upload_token: 'test-upload-capability',
   upload_expires_at: new Date(Date.now() + 60000).toISOString() });
+const selection = { enabled: true, profiles: ['360p', '480p'] } as const;
+type Transcoding = NonNullable<MediaStatus['transcoding']>;
+type Rendition = Transcoding['profiles'][number];
+const transcoding = (): Transcoding => ({
+  mode: 'client_selected', requested_profiles: [...selection.profiles], resolution: 'resolved',
+  profiles: selection.profiles.map(profile => ({
+    profile, outcome: 'ready', job_status: 'completed', skip_reason: null,
+    current_output: {
+      url: `/v1/browser/media/${id}/renditions/${profile}`, mime_type: 'video/mp4',
+      width: null, height: 360, file_size_bytes: 8192, version: 1,
+      duration_seconds: null, video_codec: 'h264', audio_codec: null,
+    },
+  })),
+});
+const withTranscoding = () => ({ ...data(), transcoding: transcoding() });
 
 test('validates MP4 extension, MIME, empty files, filename and 25 MiB limit', () => {
   assert.equal(validateVideo(file()), '');
@@ -68,6 +83,69 @@ test('acquires fresh Clerk tokens, checks project, registers without authority I
   for (const c of calls) {
     assert.equal(c.init.credentials, 'omit'); assert.equal(c.init.redirect, 'error');
     assert.equal(c.init.referrerPolicy, 'no-referrer'); assert.equal(c.init.cache, 'no-store');
+  }
+});
+
+test('registers the selected profiles in order and rejects empty, duplicate and invalid selections before fetching', async () => {
+  const bodies: unknown[] = [];
+  let tokens = 0;
+  const api = new PlaygroundApi(origin, async () => { tokens++; return 'session'; }, async (_url, init) => {
+    bodies.push(JSON.parse(String(init!.body)));
+    return json(registration(), 201);
+  });
+  const source = file();
+  await assert.rejects(api.register(source, signal(), { enabled: true, profiles: [] }), /Select at least one/);
+  await assert.rejects(api.register(source, signal(), { enabled: true, profiles: ['360p', '360p'] }), /only once/);
+  await assert.rejects(api.register(source, signal(), { enabled: true, profiles: ['240p' as '360p'] }), PlaygroundError);
+  assert.equal(tokens, 0);
+  await api.register(source, signal(), { enabled: true, profiles: ['720p', '360p', '480p'] });
+  assert.deepEqual(bodies, [{
+    original_filename: source.name, mime_type: 'video/mp4', file_size_bytes: source.size,
+    transcoding: { enabled: true, profiles: ['720p', '360p', '480p'] },
+  }]);
+});
+
+test('requires the browser transcoding contract on enabled runs and accepts older disabled responses', async () => {
+  let dto: MediaStatus = data();
+  const api = new PlaygroundApi(origin, async () => 'test-session', async () => json(dto));
+  assert.deepEqual(await api.status(id, signal(), { enabled: false }), dto);
+  await assert.rejects(api.status(id, signal(), selection), /does not return transcoding status/);
+  dto = withTranscoding();
+  assert.deepEqual(await api.status(id, signal(), selection), dto);
+  dto = { ...data(), transcoding: { mode: null, requested_profiles: [], resolution: 'unavailable', profiles: [] } };
+  assert.equal(processingSummary(await api.status(id, signal(), selection)).outcome, 'unavailable');
+});
+
+test('rejects malformed or inconsistent rendition responses before displaying them', async () => {
+  const valid = transcoding();
+  const [low, medium] = valid.profiles;
+  let payload: unknown;
+  const api = new PlaygroundApi(origin, async () => 'test-session', async () => json({ ...data(), transcoding: payload }));
+  for (const invalid of [
+    null,
+    { ...valid, mode: 'manual' },
+    { ...valid, resolution: 'unknown' },
+    { ...valid, requested_profiles: ['360p', '360p'] },
+    { ...valid, requested_profiles: ['360p', '240p'] },
+    { ...valid, requested_profiles: ['480p', '360p'], profiles: [medium, low] },
+    { ...valid, profiles: [low, low] },
+    { ...valid, profiles: [low] },
+    ...[
+      { outcome: 'completed' }, { outcome: 'pending', current_output: null, job_status: null },
+      { outcome: 'skipped', current_output: null, job_status: null },
+      { current_output: null }, { job_status: null }, { job_status: 'running' }, { skip_reason: 'private skip' },
+      ...[
+        { url: `https://outside.test${low.current_output!.url}` },
+        { url: `${low.current_output!.url}?token=secret` },
+        { url: `/v1/media/${id}/renditions/360p` },
+        { url: medium.current_output!.url },
+        { file_size_bytes: 0 }, { file_size_bytes: Number.MAX_SAFE_INTEGER + 1 }, { version: 1.5 },
+        { mime_type: 'image/jpeg' }, { height: '360' }, { duration_seconds: undefined }, { audio_codec: 42 },
+      ].map(output => ({ current_output: { ...low.current_output!, ...output } })),
+    ].map(entry => ({ ...valid, profiles: [{ ...low, ...entry }, medium] })),
+  ]) {
+    payload = invalid;
+    await assert.rejects(api.status(id, signal(), selection), /unexpected response/);
   }
 });
 
@@ -161,9 +239,105 @@ test('polling stops on terminal failures and retries bounded transient read fail
     return data();
   } }, id, signal(), () => {}, { intervalMs: 1, timeoutMs: 1000 });
   assert.equal(calls, 3);
-  await assert.rejects(pollMedia({ status: async () => {
+  const failed = await pollMedia({ status: async () => {
     const status = data(); status.processing[0].status = 'failed'; return status;
-  } }, id, signal(), () => {}), /processing failed/);
+  } }, id, signal(), () => {});
+  assert.deepEqual(processingSummary(failed), { metadata: 'failed', thumbnail: 'ready', outcome: 'partial', skipped: 0 });
+});
+
+test('polls through metadata resolution, then keeps going after one rendition fails', async () => {
+  const values = [
+    { ...withTranscoding(), transcoding: { ...transcoding(), resolution: 'awaiting_metadata',
+      profiles: selection.profiles.map(profile => ({ profile, outcome: 'pending', job_status: null, skip_reason: null, current_output: null })) } },
+    { ...withTranscoding(), transcoding: { ...transcoding(), profiles: [
+      { profile: '360p', outcome: 'failed', job_status: 'failed', skip_reason: null, current_output: null },
+      { profile: '480p', outcome: 'processing', job_status: 'processing', skip_reason: null, current_output: null },
+    ] } },
+  ] satisfies MediaStatus[];
+  values[0].processing[0].status = 'processing';
+  const settled = withTranscoding();
+  settled.transcoding.profiles[0] = values[1].transcoding.profiles[0];
+  let index = 0;
+  const outcomes: string[] = [];
+  const result = await pollMedia({ status: async () => [...values, settled][index++] }, id, signal(),
+    status => outcomes.push(processingSummary(status).outcome), { intervalMs: 1 });
+  assert.deepEqual(outcomes, ['processing', 'processing', 'partial']);
+  assert.equal(result.transcoding?.profiles[1].current_output?.file_size_bytes, 8192);
+});
+
+test('metadata failure and blocked renditions do not stop an independent thumbnail job', async () => {
+  let reads = 0;
+  const outcomes: string[] = [];
+  const result = await pollMedia({ status: async () => {
+    const result = withTranscoding();
+    result.processing[0].status = 'failed';
+    result.transcoding.resolution = 'blocked';
+    result.transcoding.profiles = selection.profiles.map(profile => ({
+      profile, outcome: 'blocked', job_status: null, skip_reason: null, current_output: null,
+    }));
+    if (++reads === 1) {
+      result.thumbnail = { status: 'processing' };
+      result.processing[1].status = 'processing';
+    }
+    return result;
+  } }, id, signal(), status => outcomes.push(processingSummary(status).outcome), { intervalMs: 1 });
+  assert.deepEqual(outcomes, ['processing', 'partial']);
+  assert.equal(processingSummary(result).metadata, 'failed');
+  assert.equal(processingSummary(result).thumbnail, 'ready');
+});
+
+test('a current rendition survives queued, processing and failed newer jobs; older generic failures do not override it', async () => {
+  const latestStates = ['queued', 'processing', 'failed'] as const;
+  const outcomes: string[] = [];
+  let index = 0;
+  const result = await pollMedia({ status: async () => {
+    const status = withTranscoding();
+    status.transcoding.profiles[0].job_status = latestStates[index++];
+    status.processing.push({ operation: 'transcode', status: 'failed' });
+    return status;
+  } }, id, signal(), status => outcomes.push(processingSummary(status).outcome), { intervalMs: 1 });
+  assert.deepEqual(outcomes, ['processing', 'processing', 'partial']);
+  assert.ok(result.transcoding?.profiles[0].current_output);
+  result.transcoding!.profiles[0].job_status = 'completed';
+  assert.equal(processingSummary(result).outcome, 'complete');
+});
+
+test('all skipped, mixed skips, completed without output and blocked resolutions settle distinctly', () => {
+  const status = withTranscoding();
+  const ready = status.transcoding.profiles[0];
+  const skip = (profile: Rendition['profile']): Rendition => ({
+    profile, outcome: 'skipped', job_status: null, skip_reason: 'SOURCE_ALREADY_WITHIN_PROFILE', current_output: null,
+  });
+  status.transcoding.profiles = [skip('360p'), skip('480p')];
+  assert.equal(processingSummary(status).outcome, 'skipped');
+  assert.equal(processingSummary(status).skipped, 2);
+  status.transcoding.profiles[0] = ready;
+  assert.equal(processingSummary(status).outcome, 'skipped');
+  status.transcoding.profiles[1] = { ...skip('480p'), outcome: 'unavailable', job_status: 'completed', skip_reason: null };
+  assert.equal(processingSummary(status).outcome, 'unavailable');
+  status.transcoding.resolution = 'blocked';
+  status.transcoding.profiles[1] = { ...skip('480p'), outcome: 'blocked', skip_reason: null };
+  status.processing[0].status = 'failed';
+  assert.equal(processingSummary(status).outcome, 'partial');
+  status.thumbnail = { status: 'processing' };
+  assert.equal(processingSummary(status).outcome, 'processing');
+  status.transcoding.profiles[0] = { ...skip('360p'), outcome: 'blocked', skip_reason: null };
+  status.thumbnail = { status: 'failed' };
+  status.processing[1].status = 'failed';
+  assert.equal(processingSummary(status).outcome, 'failed');
+});
+
+test('status retries exhaust after three retries, and a new poll recovers with reads only', async () => {
+  const calls: string[] = [];
+  const api = new PlaygroundApi(origin, async () => 'test-session', async (url, init) => {
+    assert.equal(String(url), `${origin}/v1/browser/media/${id}`);
+    calls.push(init?.method ?? 'GET');
+    return calls.length <= 4 ? json({ error: 'temporarily_unavailable' }, 503) : json(data());
+  });
+  await assert.rejects(pollMedia(api, id, signal(), () => assert.fail('no successful reads'), { intervalMs: 1 }), /temporarily unavailable/);
+  assert.deepEqual(calls, Array(4).fill('GET'));
+  await pollMedia(api, id, signal(), () => {}, { intervalMs: 1 });
+  assert.deepEqual(calls, Array(5).fill('GET'));
 });
 
 test('abort stops waiting/in-flight polling without stale results; deadline is bounded', async () => {
@@ -181,7 +355,7 @@ test('abort stops waiting/in-flight polling without stale results; deadline is b
   } }, id, second.signal, () => { emitted++; }), { name: 'AbortError' });
   assert.equal(emitted, 0);
   await assert.rejects(pollMedia({ status: async () => ({ ...data(), processing: [] }) },
-    id, signal(), () => {}, { intervalMs: 1, timeoutMs: 5 }), /not been confirmed/);
+    id, signal(), () => {}, { intervalMs: 1, timeoutMs: 5 }), PollingTimeout);
 });
 
 test('thumbnail object URLs are revoked on replacement/cleanup and never created after cancellation', () => {

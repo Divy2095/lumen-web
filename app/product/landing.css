@@ -139,6 +139,10 @@
 .video-selection input::file-selector-button { font: inherit; padding: .65rem 1rem; margin-right: .75rem; border: 1px solid var(--control-border); background: var(--muted); color: var(--foreground); cursor: pointer; }
 .selected-video { overflow-wrap: anywhere; font-family: var(--font-mono); }
 #video-error { color: var(--error); }
+.playground-options { margin-block: 1rem; }
+.playground-options fieldset { min-inline-size: 0; margin-top: .75rem; padding: .75rem 1rem; border: 1px solid var(--control-border); }
+.playground-options label { display: flex; gap: .75rem; align-items: center; min-height: 44px; cursor: pointer; }
+.playground-options input { flex: none; width: 1.125rem; height: 1.125rem; accent-color: var(--accent); }
 .playground-next { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-block: 1.5rem; }
 .playground-next p { color: var(--secondary); }
 .playground-next button:disabled { opacity: .55; cursor: not-allowed; }
@@ -150,6 +154,8 @@
 .playground-metadata dt { color: var(--secondary); font-size: .875rem; }
 .playground-metadata dd { margin: .25rem 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .playground-thumbnail { display: block; width: 100%; height: auto; max-height: 22rem; object-fit: contain; margin-block: 1.5rem; }
+.playground-renditions li { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--border); }
+.playground-renditions li p { margin-bottom: .5rem; }
 
 .output-panel { border: 1px solid var(--border); border-radius: .375rem; background: var(--surface); }
 .output-toolbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.5rem; border-bottom:1px solid var(--border); }

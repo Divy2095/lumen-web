@@ -9,6 +9,7 @@ playwright-report/
 !.env.example
 
 # Local agent tooling and temporary artifacts
+/.development/
 .agents/
 .codex/
 .aws/

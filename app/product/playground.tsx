@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../ui/button';
 import { Modal } from '../ui/modal';
-import { validateVideo } from './playground-api';
+import { profileBoxes, profiles, profileSelectionRequired, transcodingDisabled, validateVideo, type Profile, type TranscodingSelection } from './playground-api';
 const Authentication=lazy(()=>import('./playground-auth'));
 class AuthError extends Component<{children:ReactNode},{failed:boolean}>{
  state={failed:false};static getDerivedStateFromError(){return {failed:true};}
@@ -25,14 +25,46 @@ export function VideoSelection({onChange}:{onChange:(file:File|null)=>void}){
  </div>;
 }
 export function Playground(){
- const [file,setFile]=useState<File|null>(null);const [open,setOpen]=useState(false);
+ const [file, setFile] = useState<File | null>(null);
+ const [enabled, setEnabled] = useState(false);
+ const [selected, setSelected] = useState<Profile[]>([]);
+ const [confirmed, setConfirmed] = useState<{ file: File; selection: TranscodingSelection } | null>(null);
+ const needsProfiles = enabled && selected.length === 0;
+ const close = () => setConfirmed(null);
  const key=import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim();const configured=Boolean(key&&/^pk_(test|live)_/.test(key));
  return <section className="landing-section playground-section" id="playground" aria-labelledby="playground-title">
-  <div className="section-heading"><div><p className="section-index">Local processing demo</p><h2 id="playground-title">Start with your video.</h2></div><p>Sign in, upload an MP4 to your configured Lumen API, and retrieve real metadata and a generated thumbnail. Requires the local Phase 8C backend.</p></div>
-  <VideoSelection onChange={next=>{setOpen(false);setFile(next);}}/><div className="playground-next"><Button variant="primary" disabled={!file} aria-describedby="process-help" onClick={()=>setOpen(true)}>Process video</Button><p id="process-help">{file?'If signed in, this sends the selected file to your configured API.':'Select a valid MP4 to continue.'}</p></div>
+   <div className="section-heading"><div><p className="section-index">Local processing demo</p><h2 id="playground-title">Start with your video.</h2></div><p>Sign in and upload an MP4 to your configured Lumen API for metadata and a thumbnail. With a compatible backend, you can also request transcoding and see the recorded results.</p></div>
+   <VideoSelection onChange={next => { close(); setFile(next); }} />
+   <div className="playground-options">
+    <label><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.currentTarget.checked)} /> Enable video transcoding</label>
+    {enabled && <fieldset aria-describedby="profile-help process-help">
+     <legend>Transcoding profiles</legend>
+     <p id="profile-help">These are maximum bounding boxes, not guaranteed output dimensions. The backend determines eligibility after extracting metadata and can rotate the box for portrait video.</p>
+     {profiles.map(profile => <label key={profile}>
+      <input type="checkbox" checked={selected.includes(profile)} onChange={event => {
+       const checked = event.currentTarget.checked;
+       setSelected(previous => checked ? [...previous, profile] : previous.filter(value => value !== profile));
+      }} />
+      {profile} (max {profileBoxes[profile]})
+     </label>)}
+    </fieldset>}
+   </div>
+   <div className="playground-next">
+    <Button variant="primary" disabled={!file || needsProfiles} aria-describedby="process-help" onClick={() => {
+     if (file && !needsProfiles) setConfirmed({
+      file, selection: enabled ? { enabled: true, profiles: [...selected] } : transcodingDisabled,
+     });
+    }}>Process video</Button>
+    <p id="process-help" role="status">{needsProfiles ? profileSelectionRequired : file
+     ? 'If signed in, this sends the selected file to your configured API.' : 'Select a valid MP4 to continue.'}</p>
+   </div>
   <p className="source-note">25 MiB playground limit. The backend independently validates MP4 bytes. No project API keys are used in this browser.</p>
-  <Modal open={open} onClose={()=>setOpen(false)} title="Ready to process your video?" className="playground-modal"><div className="playground-dialog-body">
-   {open&&file&&(configured?<AuthError><Suspense fallback={<p role="status">Loading authentication…</p>}><Authentication file={file}/></Suspense></AuthError>:<><p>Authentication is unavailable because Clerk is not configured for this preview.</p><p>You can keep selecting files locally. No upload or processing will occur.</p></>)}
-   <Button onClick={()=>setOpen(false)}>Not now</Button></div></Modal>
+   <Modal open={confirmed !== null} onClose={close} title="Ready to process your video?" className="playground-modal"><div className="playground-dialog-body">
+    {confirmed && <>
+     <p>{confirmed.selection.enabled ? `Selected profiles: ${confirmed.selection.profiles.join(', ')}` : 'Transcoding disabled.'}</p>
+     {configured ? <AuthError><Suspense fallback={<p role="status">Loading authentication…</p>}><Authentication {...confirmed} /></Suspense></AuthError>
+      : <><p>Authentication is unavailable because Clerk is not configured for this preview.</p><p>You can keep selecting files locally. No upload or processing will occur.</p></>}
+    </>}
+    <Button onClick={close}>Not now</Button></div></Modal>
  </section>;
 }

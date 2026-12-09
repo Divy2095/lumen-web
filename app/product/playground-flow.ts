@@ -1,4 +1,39 @@
-import { PlaygroundError, type MediaStatus, type PlaygroundApi } from './playground-api.ts';
+import { PlaygroundError, type MediaStatus, type PlaygroundApi, type TranscodingSelection } from './playground-api.ts';
+
+export class PollingTimeout extends PlaygroundError {}
+
+const activeJob = (state: string | null | undefined) => state === 'queued' || state === 'processing';
+const failedJob = (state: string | null | undefined) => state === 'failed' || state === 'cancelled' || state === 'blocked';
+
+export function processingSummary(status: MediaStatus) {
+  const metadata = status.processing.findLast(job => job.operation === 'extract_metadata')?.status;
+  const thumbnailJob = status.processing.findLast(job => job.operation === 'generate_thumbnail')?.status;
+  const thumbnail = status.thumbnail.status === 'not_found' ? thumbnailJob ?? 'not_found' : status.thumbnail.status;
+  const transcode = status.transcoding;
+  const renditions = transcode?.profiles ?? [];
+  const uploadFailed = status.status === 'failed' || status.status === 'deleting' || status.status === 'deleted';
+  const active = !uploadFailed && (status.status === 'uploading' || activeJob(metadata) || activeJob(thumbnailJob) || activeJob(thumbnail) ||
+    transcode?.resolution === 'awaiting_upload' || transcode?.resolution === 'awaiting_metadata' ||
+    renditions.some(profile => profile.outcome === 'pending' || activeJob(profile.job_status)) ||
+    (!transcode && (!metadata || thumbnail === 'not_found')));
+
+  const hasResult = metadata === 'completed' || status.thumbnail.status === 'ready' ||
+    renditions.some(profile => profile.current_output !== null);
+  const failed = uploadFailed || failedJob(metadata) || failedJob(thumbnail) ||
+    transcode?.resolution === 'blocked' ||
+    renditions.some(profile => failedJob(profile.outcome) || failedJob(profile.job_status));
+  const unavailable = !metadata || status.thumbnail.status !== 'ready' ||
+    transcode?.resolution === 'unavailable' || renditions.some(profile => profile.outcome === 'unavailable');
+  const skipped = renditions.filter(profile => profile.outcome === 'skipped').length;
+
+  let outcome: 'processing' | 'complete' | 'skipped' | 'partial' | 'failed' | 'unavailable';
+  if (active) outcome = 'processing';
+  else if (failed) outcome = hasResult ? 'partial' : 'failed';
+  else if (unavailable) outcome = 'unavailable';
+  else if (skipped) outcome = 'skipped';
+  else outcome = 'complete';
+  return { metadata, thumbnail, outcome, skipped };
+}
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
@@ -11,7 +46,8 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 export async function pollMedia(api: Pick<PlaygroundApi, 'status'>, id: string, signal: AbortSignal,
-  onStatus: (status: MediaStatus) => void, options: { intervalMs?: number; timeoutMs?: number } = {}): Promise<MediaStatus> {
+  onStatus: (status: MediaStatus) => void,
+  options: { intervalMs?: number; timeoutMs?: number; selection?: TranscodingSelection } = {}): Promise<MediaStatus> {
   const deadline = Date.now() + (options.timeoutMs ?? 180_000);
   // This also aborts an in-flight request when the polling deadline expires.
   const bounded = AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs ?? 180_000)]);
@@ -20,7 +56,7 @@ export async function pollMedia(api: Pick<PlaygroundApi, 'status'>, id: string, 
     do {
       bounded.throwIfAborted();
       let status: MediaStatus;
-      try { status = await api.status(id, bounded); failures = 0; }
+      try { status = await api.status(id, bounded, options.selection); failures = 0; }
       catch (error) {
         if (!(error instanceof PlaygroundError) || !error.retryable || ++failures > 3) throw error;
         await pause(options.intervalMs ?? 2000, bounded);
@@ -28,20 +64,15 @@ export async function pollMedia(api: Pick<PlaygroundApi, 'status'>, id: string, 
       }
       bounded.throwIfAborted();
       onStatus(status);
-      if (['failed', 'deleting', 'deleted'].includes(status.status) ||
-          status.processing.some(job => job.status === 'failed' || job.status === 'cancelled')) {
-        throw new PlaygroundError('Upload or processing failed/cancelled. Available metadata is shown below. Ask the operator to inspect the job before starting a new upload.');
-      }
-      const metadataDone = status.processing.some(job => job.operation === 'extract_metadata' && job.status === 'completed');
-      const thumbnailDone = status.processing.some(job => job.operation === 'generate_thumbnail' && job.status === 'completed');
-      if (status.status === 'ready' && metadataDone && thumbnailDone) return status;
+      bounded.throwIfAborted();
+      if (processingSummary(status).outcome !== 'processing') return status;
       await pause(options.intervalMs ?? 2000, bounded);
     } while (Date.now() < deadline);
   } catch (error) {
     signal.throwIfAborted();
     if (!bounded.aborted) throw error;
   }
-  throw new PlaygroundError('Processing has not been confirmed within three minutes. The backend may still be working. Check status again; do not upload again.');
+  throw new PollingTimeout('Processing has not been confirmed within three minutes. The backend may still be working. Check status again; do not upload again.');
 }
 
 export class ThumbnailUrl {

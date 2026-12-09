@@ -20,6 +20,14 @@ The public asset response includes an optional thumbnail object. Its status is `
 
 If transcoding is enabled, the metadata worker schedules eligible rendition jobs. A `720p` rendition fits inside 1280 × 720 for landscape video or 720 × 1280 for portrait video. The worker skips a profile if the source already fits. Use `transcoding.skipped` to check why a profile was skipped, and `transcoding.renditions` to find a completed output. See [asset response fields](/docs/api/get-media/#transcoding-fields).
 
+### Authenticated browser playground
+
+The local playground leaves transcoding off by default. Enable it and select one or more profiles before processing an MP4 of up to 25 MiB. The boxes shown are maximum dimensions; the backend determines eligibility after metadata extraction.
+
+The playground uses the [browser status contract](https://github.com/Divy2095/Lumen/blob/de1a6c22d854cfb3e327737d2d646b4740fe4299/docs/clerk-browser-integration.md#transcoding-status), where `transcoding.profiles` reports each requested rendition independently. A current output can remain recorded while a newer job runs or fails. The playground displays recorded dimensions, size, duration and codecs when present. These records do not guarantee file readability. The playground does not play or download renditions.
+
+If polling stops or times out, **Check status again** resumes reads for the same asset. It does not register or upload again. Stopping in the browser does not cancel backend jobs.
+
 ## Failure inspection
 
 If an output fails, check its state and ask the operator to inspect the worker logs. A failed processing job can leave the source asset `ready`. See [troubleshooting](/docs/guides/troubleshooting/).

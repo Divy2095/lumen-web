@@ -111,6 +111,18 @@ test("drop accepts one file, rejects multiple, and prevents outside navigation",
 test("playground reflows and supports theme, focus trap and accessibility", async ({
   page,
 }) => {
+  const toggle = page.getByRole("checkbox", { name: "Enable video transcoding" });
+  await expect(toggle).not.toBeChecked();
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  const group = page.getByRole("group", { name: "Transcoding profiles" });
+  await expect(group.getByText(/maximum bounding boxes/)).toBeVisible();
+  await page.keyboard.press("Tab");
+  const low = group.getByRole("checkbox", { name: "360p (max 640 × 360)" });
+  await expect(low).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(low).toBeChecked();
+  await group.getByRole("checkbox", { name: "1080p (max 1920 × 1080)" }).check();
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -129,6 +141,7 @@ test("playground reflows and supports theme, focus trap and accessibility", asyn
   await expect(
     dialog.getByRole("button", { name: "Close ready to process your video?" }),
   ).toBeFocused();
+  await expect(dialog.getByText("Selected profiles: 360p, 1080p")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.keyboard.press("Escape");
   await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");

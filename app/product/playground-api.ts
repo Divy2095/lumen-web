@@ -8,6 +8,47 @@ export function validateVideo(file: Pick<File, 'name' | 'type' | 'size'>): strin
 }
 
 export type JobState = 'queued' | 'processing' | 'completed' | 'failed' | 'cancelled';
+export const profileBoxes = {
+  '360p': '640 × 360',
+  '480p': '854 × 480',
+  '720p': '1280 × 720',
+  '1080p': '1920 × 1080',
+} as const;
+export type Profile = keyof typeof profileBoxes;
+export const profiles = Object.keys(profileBoxes) as Profile[];
+export type TranscodingSelection = { enabled: false } | { enabled: true; profiles: readonly Profile[] };
+export const transcodingDisabled: TranscodingSelection = { enabled: false };
+export const profileSelectionRequired = 'Select at least one transcoding profile.';
+
+const resolutions = ['not_requested', 'awaiting_upload', 'awaiting_metadata', 'resolved', 'blocked', 'unavailable'] as const;
+const outcomes = ['pending', 'skipped', 'blocked', 'queued', 'processing', 'failed', 'cancelled', 'ready', 'unavailable'] as const;
+const skipReasons = ['SOURCE_ALREADY_WITHIN_PROFILE', 'SOURCE_RESOLUTION_TOO_LOW'] as const;
+
+interface RenditionOutput {
+  url: string;
+  mime_type: 'video/mp4';
+  width: number | null;
+  height: number | null;
+  file_size_bytes: number;
+  version: number;
+  duration_seconds: number | null;
+  video_codec: string | null;
+  audio_codec: string | null;
+}
+
+interface TranscodingStatus {
+  mode: 'automatic' | 'client_selected' | 'disabled' | null;
+  requested_profiles: Profile[];
+  resolution: typeof resolutions[number];
+  profiles: {
+    profile: Profile;
+    outcome: typeof outcomes[number];
+    job_status: JobState | null;
+    skip_reason: typeof skipReasons[number] | null;
+    current_output: RenditionOutput | null;
+  }[];
+}
+
 export interface MediaStatus {
   id: string;
   status: 'uploading' | 'ready' | 'failed' | 'deleting' | 'deleted';
@@ -20,14 +61,17 @@ export interface MediaStatus {
   };
   thumbnail: { status: JobState | 'ready' | 'not_found'; url?: string };
   processing: { operation: 'extract_metadata' | 'generate_thumbnail' | 'transcode'; status: JobState }[];
+  transcoding?: TranscodingStatus;
 }
 export type GetSessionToken = (options: { skipCache: true }) => Promise<string | null>;
 export class PlaygroundError extends Error {
   readonly retryable: boolean;
   constructor(message: string, retryable = false) { super(message); this.retryable = retryable; }
 }
-const sessionError = () => new PlaygroundError('Your Clerk session has expired or is unavailable. Sign in again.');
-const invalidResponse = () => new PlaygroundError('The API returned an unexpected response. Check that the Phase 8C backend is running.');
+export class SessionUnavailable extends PlaygroundError {
+  constructor() { super('Your Clerk session has expired or is unavailable. Sign in again.'); }
+}
+const invalidResponse = () => new PlaygroundError('The API returned an unexpected response. Check that a compatible Lumen backend is running.');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalidResponse();
@@ -45,6 +89,63 @@ function member<T extends string>(value: unknown, values: readonly T[]): T {
   return value as T;
 }
 const jobStates = ['queued', 'processing', 'completed', 'failed', 'cancelled'] as const;
+const matchesProfiles = (actual: readonly Profile[], expected: readonly Profile[]) =>
+  actual.length === expected.length && actual.every((profile, index) => profile === expected[index]);
+
+function positiveInteger(value: unknown): number {
+  const result = numeric(value);
+  if (!Number.isSafeInteger(result) || result < 1) throw invalidResponse();
+  return result;
+}
+
+function parseTranscoding(value: unknown, id: string, selection?: TranscodingSelection): TranscodingStatus {
+  const data = object(value);
+  const mode = data.mode === null ? null : member(data.mode, ['automatic', 'client_selected', 'disabled']);
+  const resolution = member(data.resolution, resolutions);
+  if (!Array.isArray(data.requested_profiles) || !Array.isArray(data.profiles)) throw invalidResponse();
+  const requested = data.requested_profiles.map(profile => member(profile, profiles));
+  if (new Set(requested).size !== requested.length || requested.length !== data.profiles.length ||
+      (mode === 'automatic' && !matchesProfiles(requested, profiles)) ||
+      (mode === null && (resolution !== 'unavailable' || requested.length !== 0)) ||
+      (mode === 'disabled' && requested.length !== 0) ||
+      (mode !== null && (resolution === 'not_requested') !== (requested.length === 0)) ||
+      (mode !== null && selection && (selection.enabled
+        ? mode !== 'client_selected' || !matchesProfiles(requested, selection.profiles)
+        : mode !== 'disabled'))) throw invalidResponse();
+
+  return {
+    mode, resolution, requested_profiles: requested,
+    profiles: data.profiles.map((value, index) => {
+      const entry = object(value);
+      const profile = member(entry.profile, profiles);
+      const outcome = member(entry.outcome, outcomes);
+      const job_status = entry.job_status === null ? null : member(entry.job_status, jobStates);
+      const skip_reason = entry.skip_reason === null ? null : member(entry.skip_reason, skipReasons);
+      if (profile !== requested[index] || (outcome === 'skipped') !== (skip_reason !== null) ||
+          (outcome === 'ready') !== (entry.current_output !== null) ||
+          (outcome === 'ready' && job_status === null) ||
+          (outcome !== 'ready' && job_status !== null && outcome !== (job_status === 'completed' ? 'unavailable' : job_status)) ||
+          (job_status === null && (outcome === 'queued' || outcome === 'processing' || outcome === 'failed' || outcome === 'cancelled')) ||
+          (outcome === 'pending' && resolution !== 'awaiting_upload' && resolution !== 'awaiting_metadata') ||
+          (outcome === 'blocked' && resolution !== 'blocked')) throw invalidResponse();
+
+      let current_output: RenditionOutput | null = null;
+      if (entry.current_output !== null) {
+        const output = object(entry.current_output);
+        const url = text(output.url);
+        if (url !== `/v1/browser/media/${id}/renditions/${profile}`) throw invalidResponse();
+        current_output = {
+          url, mime_type: member(output.mime_type, ['video/mp4']),
+          width: nullableNumber(output.width), height: nullableNumber(output.height),
+          file_size_bytes: positiveInteger(output.file_size_bytes), version: positiveInteger(output.version),
+          duration_seconds: nullableNumber(output.duration_seconds),
+          video_codec: nullableText(output.video_codec), audio_codec: nullableText(output.audio_codec),
+        };
+      }
+      return { profile, outcome, job_status, skip_reason, current_output };
+    }),
+  };
+}
 
 function cancellable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted();
@@ -83,7 +184,7 @@ function httpError(status: number, code: unknown, upload: boolean): PlaygroundEr
     if (status === 409) return new PlaygroundError('This upload token is already used or an upload is in progress. Check status instead of uploading again.');
     return new PlaygroundError('The upload could not be confirmed. It may have consumed its single-use token. Check status; do not retry the upload blindly.');
   }
-  if (status === 401) return sessionError();
+  if (status === 401) return new SessionUnavailable();
   const messages: Record<string, string> = {
     account_not_linked: 'Your Clerk account is not linked to Lumen. Ask the operator to link your Clerk identity.',
     no_active_project: 'No active project is available. Ask the operator to check your project.',
@@ -110,8 +211,8 @@ export class PlaygroundApi {
     let token = uploadToken;
     if (!token) {
       try { token = await cancellable(this.getToken({ skipCache: true }), requestSignal) ?? undefined; }
-      catch { signal.throwIfAborted(); throw sessionError(); }
-      if (!token) throw sessionError();
+      catch { signal.throwIfAborted(); throw new SessionUnavailable(); }
+      if (!token) throw new SessionUnavailable();
     }
     signal.throwIfAborted();
     try {
@@ -140,13 +241,20 @@ export class PlaygroundApi {
     return { id: text(data.id), name: text(data.name) };
   }
 
-  async register(file: File, signal: AbortSignal) {
+  async register(file: File, signal: AbortSignal, selection: TranscodingSelection = transcodingDisabled) {
     const problem = validateVideo(file);
     if (problem) throw new PlaygroundError(problem);
+    let transcoding: TranscodingSelection = transcodingDisabled;
+    if (selection.enabled) {
+      const selected = selection.profiles.map(profile => member(profile, profiles));
+      if (selected.length === 0) throw new PlaygroundError(profileSelectionRequired);
+      if (new Set(selected).size !== selected.length) throw new PlaygroundError('Select each transcoding profile only once.');
+      transcoding = { enabled: true, profiles: selected };
+    }
     const response = await this.request('/v1/browser/media', signal, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ original_filename: file.name, mime_type: 'video/mp4',
-        file_size_bytes: file.size, transcoding: { enabled: false } }),
+        file_size_bytes: file.size, transcoding }),
     });
     const data = object(await response.json());
     const id = text(data.id), url = text(data.upload_url), token = text(data.upload_token);
@@ -164,7 +272,7 @@ export class PlaygroundApi {
     }, registration.token);
   }
 
-  async status(id: string, signal: AbortSignal): Promise<MediaStatus> {
+  async status(id: string, signal: AbortSignal, selection?: TranscodingSelection): Promise<MediaStatus> {
     if (!uuid.test(id)) throw invalidResponse();
     const d = object(await (await this.request(`/v1/browser/media/${id}`, signal)).json());
     if (d.id !== id || !Array.isArray(d.processing)) throw invalidResponse();
@@ -173,6 +281,9 @@ export class PlaygroundApi {
     if (thumbnail.status === 'ready') {
       thumbnail.url = text(thumb.url);
       assetUrl(this.origin, id, thumbnail.url, 'thumbnail');
+    }
+    if (!Object.hasOwn(d, 'transcoding') && selection?.enabled) {
+      throw new PlaygroundError('This Lumen backend does not return transcoding status. Use a backend with browser transcoding support, then check status again.');
     }
     return {
       id, status: member(d.status, ['uploading', 'ready', 'failed', 'deleting', 'deleted']),
@@ -183,6 +294,7 @@ export class PlaygroundApi {
         bitrate: nullableNumber(t.bitrate), frame_rate: nullableNumber(t.frame_rate),
       },
       thumbnail,
+      ...(Object.hasOwn(d, 'transcoding') ? { transcoding: parseTranscoding(d.transcoding, id, selection) } : {}),
       processing: d.processing.map(value => {
         const job = object(value);
         return { operation: member(job.operation, ['extract_metadata', 'generate_thumbnail', 'transcode']), status: member(job.status, jobStates) };

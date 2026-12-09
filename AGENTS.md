@@ -56,6 +56,8 @@ Normal text needs 4.5:1 contrast, large text and meaningful non-text indicators 
 
 Do not request approval again for work already explicitly authorized within the same scope. Approval of planning documents does not implicitly approve package installs, implementation or publication.
 
+Keep internal phase plans, Codex reports and temporary verification records under the ignored `.development/` directory. Keep permanent technical documentation in the existing documentation structure. Do not add tracked `PHASE-*.md` files.
+
 ## Verification expectations
 
 For Markdown planning: check the four files for consistency, local links, capability provenance, scope boundaries and absence of unsupported claims. No application tests are required when no application exists.
