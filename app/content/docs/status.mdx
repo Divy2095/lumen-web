@@ -4,7 +4,7 @@ The current backend supports local MP4 uploads, metadata extraction, thumbnails,
 
 ## Documentation baseline
 
-The setup guide and API reference target backend commit `7becbbf61c6a57bf11eeb1dd19a83276a4972e06`. That revision includes the local filesystem adapter, operator provisioning CLI, and browser routes. The Windows test run used the same revision with local test compatibility changes.
+The setup guide and project-key API reference target backend commit `7becbbf61c6a57bf11eeb1dd19a83276a4972e06`. The browser playground's transcoding status contract targets `de1a6c22d854cfb3e327737d2d646b4740fe4299`.
 
 ## Committed implementation
 
@@ -18,7 +18,9 @@ Run the playground against your own configured backend. In the website's `.env.l
 
 In the backend's `.env`, configure `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`, and `CORS_ALLOWED_ORIGINS`. The browser origin (for example, `http://127.0.0.1:5173`) must match both allowlists exactly, including its port. Restart both apps after changing their configuration.
 
-An operator must link the Clerk subject to an existing account with exactly one active project. See the [backend's Clerk integration guide](https://github.com/Divy2095/Lumen/blob/7becbbf61c6a57bf11eeb1dd19a83276a4972e06/docs/clerk-browser-integration.md). The playground accepts MP4 files up to 25 MiB and displays metadata and a thumbnail. It disables transcoding for its uploads.
+An operator must link the Clerk subject to an existing account with exactly one active project. See the [backend's Clerk integration guide](https://github.com/Divy2095/Lumen/blob/de1a6c22d854cfb3e327737d2d646b4740fe4299/docs/clerk-browser-integration.md). Start the API, outbox publisher, and worker separately with their shared local services and storage. The API URL is an origin without `/v1` or `/lumen-web/`; a visitor's loopback address points to their own computer. Keep local API configuration out of public builds.
+
+The playground accepts MP4 files up to 25 MiB and displays metadata and a thumbnail. [Optional transcoding](/docs/guides/processing/#authenticated-browser-playground) is off by default and shows recorded per-profile outcomes when enabled. A signed-out user follows the hosted Clerk sign-in flow and selects the file again after returning; the browser does not persist the file across redirects.
 
 ## Partial and planned work
 
@@ -26,4 +28,4 @@ The operator CLI manages webhook endpoint configuration. Workers do not send web
 
 ## Runtime evidence
 
-The Windows backend suite passed 354 tests, including a real FFmpeg/FFprobe transcoding test. A separate local browser run confirmed Clerk sign-in, operator identity linking, MP4 registration and upload, metadata, and thumbnail generation. Browser rendition downloads, a fresh installation from a clean checkout, and a hosted deployment were not verified in Phase 8E.
+The operator confirmed a local browser workflow with Clerk sign-in, operator identity linking, MP4 registration and upload, metadata, and thumbnail generation. In a later browser run the operator observed completed 360p, 480p, and 720p jobs and a recorded 1080p skip. This confirms the reported workflow, not playback, downloads, file readability, or full live acceptance. A fresh installation and hosted deployment are also unverified.

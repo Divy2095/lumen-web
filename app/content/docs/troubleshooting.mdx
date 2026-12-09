@@ -14,6 +14,8 @@ Check the startup log. If PostgreSQL rejects the connection, verify that `PGPASS
 
 Check token type, expiration, prior consumption, exact Content-Length, registered size and raw-body MIME type. Read [streaming uploads](/docs/guides/streaming-mp4-uploads/). A `.mp4` extension does not establish a valid container; a valid container does not establish a decodable video stream.
 
+In the browser playground, the browser generates `Content-Length` for the raw file. A 411 or length mismatch calls for inspecting the actual upload request, not bypassing server validation. For a failed or uncertain one-time upload with a known asset ID, use **Check status again** before uploading again. If no ID was returned, ask the operator to check whether registration succeeded.
+
 ## Thumbnail unavailable
 
 Inspect the authorized asset's optional thumbnail status. A queued/processing job has not produced a deliverable JPEG. For failures, authorized operators should inspect worker logs for missing FFmpeg/FFprobe, corrupt input, timeouts, output limits or missing shared files. API and workers need compatible storage paths and access permissions.
