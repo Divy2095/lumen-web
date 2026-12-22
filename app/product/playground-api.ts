@@ -1,4 +1,5 @@
 export const maxVideoBytes = 25 * 1024 * 1024;
+export const maxRenditionBytes = 50 * 1024 * 1024;
 export function validateVideo(file: Pick<File, 'name' | 'type' | 'size'>): string {
   if (!/\.mp4$/i.test(file.name) || !['', 'video/mp4', 'application/octet-stream'].includes(file.type)) return 'Choose an MP4 video (.mp4).';
   if (file.size === 0) return 'This file is empty. Choose a video with content.';
@@ -24,7 +25,7 @@ const resolutions = ['not_requested', 'awaiting_upload', 'awaiting_metadata', 'r
 const outcomes = ['pending', 'skipped', 'blocked', 'queued', 'processing', 'failed', 'cancelled', 'ready', 'unavailable'] as const;
 const skipReasons = ['SOURCE_ALREADY_WITHIN_PROFILE', 'SOURCE_RESOLUTION_TOO_LOW'] as const;
 
-interface RenditionOutput {
+export interface RenditionOutput {
   url: string;
   mime_type: 'video/mp4';
   width: number | null;
@@ -71,6 +72,9 @@ export class PlaygroundError extends Error {
 export class SessionUnavailable extends PlaygroundError {
   constructor() { super('Your Clerk session has expired or is unavailable. Sign in again.'); }
 }
+export class ProjectSelectionRequired extends PlaygroundError {
+  constructor() { super('More than one active project is linked. Choose a project to continue.'); }
+}
 const invalidResponse = () => new PlaygroundError('The API returned an unexpected response. Check that a compatible Lumen backend is running.');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const object = (value: unknown): Record<string, unknown> => {
@@ -89,6 +93,7 @@ function member<T extends string>(value: unknown, values: readonly T[]): T {
   return value as T;
 }
 const jobStates = ['queued', 'processing', 'completed', 'failed', 'cancelled'] as const;
+const renditionPath = (id: string, profile: Profile) => `/v1/browser/media/${id}/renditions/${profile}`;
 const matchesProfiles = (actual: readonly Profile[], expected: readonly Profile[]) =>
   actual.length === expected.length && actual.every((profile, index) => profile === expected[index]);
 
@@ -133,7 +138,7 @@ function parseTranscoding(value: unknown, id: string, selection?: TranscodingSel
       if (entry.current_output !== null) {
         const output = object(entry.current_output);
         const url = text(output.url);
-        if (url !== `/v1/browser/media/${id}/renditions/${profile}`) throw invalidResponse();
+        if (url !== renditionPath(id, profile)) throw invalidResponse();
         current_output = {
           url, mime_type: member(output.mime_type, ['video/mp4']),
           width: nullableNumber(output.width), height: nullableNumber(output.height),
@@ -147,7 +152,7 @@ function parseTranscoding(value: unknown, id: string, selection?: TranscodingSel
   };
 }
 
-function cancellable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+export function cancellable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const abort = () => reject(new DOMException('Stopped', 'AbortError'));
@@ -185,13 +190,13 @@ function httpError(status: number, code: unknown, upload: boolean): PlaygroundEr
     return new PlaygroundError('The upload could not be confirmed. It may have consumed its single-use token. Check status; do not retry the upload blindly.');
   }
   if (status === 401) return new SessionUnavailable();
+  if (status === 409 && code === 'project_selection_ambiguous') return new ProjectSelectionRequired();
   const messages: Record<string, string> = {
-    account_not_linked: 'Your Clerk account is not linked to Lumen. Ask the operator to link your Clerk identity.',
-    no_active_project: 'No active project is available. Ask the operator to check your project.',
-    project_selection_ambiguous: 'More than one active project is linked. Ask the operator to resolve the project selection.',
+    account_not_linked: 'Your Clerk account is not linked to Lumen. Create a project in the developer dashboard.',
+    no_active_project: 'No active project is available. Create a project in the developer dashboard.',
   };
   if (typeof code === 'string' && Object.hasOwn(messages, code)) return new PlaygroundError(messages[code]);
-  if (status === 404) return new PlaygroundError('This media or thumbnail is unavailable to the current account.');
+  if (status === 404) return new PlaygroundError('This media or output is unavailable to the current account.');
   if (status === 429 || status >= 500) return new PlaygroundError('The API or authentication provider is temporarily unavailable. Check the local API and try checking status again.', true);
   return new PlaygroundError('The API rejected the request. Check the selected file and local API configuration.');
 }
@@ -200,14 +205,23 @@ export class PlaygroundApi {
   readonly origin: string;
   private readonly getToken: GetSessionToken;
   private readonly fetcher: typeof fetch;
+  private readonly projectId?: string;
   constructor(rawOrigin: string | undefined, getToken: GetSessionToken,
-    fetcher: typeof fetch = (input, init) => globalThis.fetch(input, init)) {
+    fetcher: typeof fetch = (input, init) => globalThis.fetch(input, init),
+    projectId?: string) {
     this.origin = apiOrigin(rawOrigin); this.getToken = getToken; this.fetcher = fetcher;
+    if (projectId && !uuid.test(projectId)) throw new PlaygroundError('Choose a valid project.');
+    this.projectId = projectId;
   }
 
-  private async request(path: string, signal: AbortSignal, init: RequestInit = {}, uploadToken?: string): Promise<Response> {
+  private scoped(path: string) {
+    return this.projectId ? `${path}?project=${encodeURIComponent(this.projectId)}` : path;
+  }
+
+  private async request(path: string, signal: AbortSignal, init: RequestInit = {}, uploadToken?: string,
+    rendition = false): Promise<Response> {
     signal.throwIfAborted();
-    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(uploadToken ? 15 * 60_000 : 15_000)]);
+    const requestSignal = rendition ? signal : AbortSignal.any([signal, AbortSignal.timeout(uploadToken ? 15 * 60_000 : 15_000)]);
     let token = uploadToken;
     if (!token) {
       try { token = await cancellable(this.getToken({ skipCache: true }), requestSignal) ?? undefined; }
@@ -222,6 +236,14 @@ export class PlaygroundApi {
         credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
       });
       if (!response.ok) {
+        if (rendition) {
+          void response.body?.cancel().catch(() => {});
+          if (response.status === 500) throw new PlaygroundError('Lumen could not serve this rendition (HTTP 500). Try the action again. If it persists, ask the operator to check the API logs.');
+          if (response.status === 503) throw new PlaygroundError('Lumen or its authentication service is unavailable (HTTP 503). Try the action again once service is restored.');
+          if (response.status === 429) throw new PlaygroundError('Lumen is limiting rendition requests (HTTP 429). Wait a moment before trying again.');
+          if (response.status === 409) throw new PlaygroundError('No current rendition can be retrieved. Check the latest job status.');
+          throw httpError(response.status, undefined, false);
+        }
         let code: unknown;
         try { code = object(await response.json()).error; } catch { /* Ignore untrusted response bodies. */ }
         throw httpError(response.status, code, Boolean(uploadToken));
@@ -237,8 +259,10 @@ export class PlaygroundApi {
   }
 
   async project(signal: AbortSignal) {
-    const data = object(await (await this.request('/v1/browser/project', signal)).json());
-    return { id: text(data.id), name: text(data.name) };
+    const data = object(await (await this.request(this.scoped('/v1/browser/project'), signal)).json());
+    const id = text(data.id);
+    if (this.projectId && id !== this.projectId) throw invalidResponse();
+    return { id, name: text(data.name) };
   }
 
   async register(file: File, signal: AbortSignal, selection: TranscodingSelection = transcodingDisabled) {
@@ -251,7 +275,7 @@ export class PlaygroundApi {
       if (new Set(selected).size !== selected.length) throw new PlaygroundError('Select each transcoding profile only once.');
       transcoding = { enabled: true, profiles: selected };
     }
-    const response = await this.request('/v1/browser/media', signal, {
+    const response = await this.request(this.scoped('/v1/browser/media'), signal, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ original_filename: file.name, mime_type: 'video/mp4',
         file_size_bytes: file.size, transcoding }),
@@ -274,7 +298,7 @@ export class PlaygroundApi {
 
   async status(id: string, signal: AbortSignal, selection?: TranscodingSelection): Promise<MediaStatus> {
     if (!uuid.test(id)) throw invalidResponse();
-    const d = object(await (await this.request(`/v1/browser/media/${id}`, signal)).json());
+    const d = object(await (await this.request(this.scoped(`/v1/browser/media/${id}`), signal)).json());
     if (d.id !== id || !Array.isArray(d.processing)) throw invalidResponse();
     const t = object(d.technical), thumb = object(d.thumbnail);
     const thumbnail: MediaStatus['thumbnail'] = { status: member(thumb.status, [...jobStates, 'ready', 'not_found']) };
@@ -304,11 +328,62 @@ export class PlaygroundApi {
 
   async thumbnail(id: string, rawUrl: string, signal: AbortSignal): Promise<Blob> {
     const url = assetUrl(this.origin, id, rawUrl, 'thumbnail');
-    const response = await this.request(url.slice(this.origin.length), signal);
+    const response = await this.request(this.scoped(url.slice(this.origin.length)), signal);
     if (response.headers.get('content-type')?.split(';')[0] !== 'image/jpeg') throw invalidResponse();
     const blob = await response.blob();
     if (!blob.size) throw invalidResponse();
     return blob;
+  }
+
+  async rendition(id: string, profile: Profile, output: RenditionOutput, signal: AbortSignal): Promise<Blob> {
+    const path = renditionPath(id, member(profile, profiles));
+    if (!uuid.test(id) || output.url !== path) throw invalidResponse();
+    const expectedBytes = positiveInteger(output.file_size_bytes);
+    const tooLarge = () => new PlaygroundError('This rendition exceeds the playground retrieval limit of 50 MiB.');
+    const changed = () => new PlaygroundError('The rendition size does not match the recorded output. Check status again.');
+    if (expectedBytes > maxRenditionBytes) throw tooLarge();
+    const deadline = AbortSignal.timeout(60_000);
+    const bounded = AbortSignal.any([signal, deadline]);
+    try {
+      const response = await this.request(this.scoped(path), bounded, {}, undefined, true);
+      const reader = response.body?.getReader();
+      if (!reader) throw invalidResponse();
+      let finished = false;
+      try {
+        if (response.status !== 200 || response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'video/mp4') {
+          throw invalidResponse();
+        }
+        const length = response.headers.get('content-length');
+        if (length !== null) {
+          if (!/^\d+$/.test(length)) throw invalidResponse();
+          if (Number(length) > maxRenditionBytes) throw tooLarge();
+          if (Number(length) !== expectedBytes) throw changed();
+        }
+        const chunks: BlobPart[] = [];
+        let bytes = 0;
+        while (true) {
+          bounded.throwIfAborted();
+          const chunk = await cancellable(reader.read(), bounded);
+          bounded.throwIfAborted();
+          if (chunk.done) break;
+          bytes += chunk.value.byteLength;
+          if (bytes > maxRenditionBytes) throw tooLarge();
+          if (bytes > expectedBytes) throw changed();
+          chunks.push(chunk.value);
+        }
+        finished = true;
+        if (bytes !== expectedBytes) throw changed();
+        return new Blob(chunks, { type: 'video/mp4' });
+      } finally {
+        if (!finished) void reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+      if (deadline.aborted) throw new PlaygroundError('Rendition retrieval timed out after 60 seconds. Try again.');
+      if (error instanceof PlaygroundError) throw error;
+      throw new PlaygroundError('The rendition transfer could not finish. Try again or check status.');
+    }
   }
 }
 

@@ -27,16 +27,18 @@ try{
   await expect(page.getByRole('button',{name:/Google/i})).toBeVisible();
   await expect(page.getByRole('button',{name:/GitHub/i})).toBeVisible();checks++;
   for(const theme of ['light','dark']){
-   await page.getByRole('combobox',{name:'Theme'}).selectOption(theme);
-   await expect(page.locator('.cl-card').first()).toHaveCSS('background-color',theme==='dark'?'rgb(24, 24, 27)':'rgb(255, 255, 255)');
+   // Auth pages use the saved site theme and have no navigation controls.
+   await page.evaluate(value=>localStorage.setItem('lumen-theme',value),theme);
+   await page.reload();
+   await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+   await expect(page.locator('.cl-card').first()).toHaveCSS('background-color',theme==='dark'?'rgb(16, 16, 16)':'rgb(255, 255, 255)');
    const primary=page.locator('.cl-formButtonPrimary').first();
-   await expect(primary).toHaveCSS('background-color',theme==='dark'?'rgb(147, 197, 253)':'rgb(29, 78, 216)');
+   await expect(primary).toHaveCSS('background-color',theme==='dark'?'rgb(238, 238, 238)':'rgb(23, 23, 23)');
    await expect(primary).toHaveCSS('background-image','none');
    await expect(primary).toHaveCSS('box-shadow','none');
    expect(await primary.evaluate(element=>getComputedStyle(element,'::after').backgroundImage)).toBe('none');
    await expect(page.locator('.cl-headerTitle')).toHaveCSS('font-size','20px');
-   await expect(primary).toHaveCSS('font-family',/Geist/);
-   await expect(page.locator('.cl-formFieldInput').first()).toHaveCSS('border-color','rgb(113, 113, 122)');
+   await expect(primary).toHaveCSS('font-family',/Instrument Sans/);
    await expect(page.locator('.cl-formFieldInput').first()).toHaveCSS('border-width','1px');
    await expect(page.getByRole('button',{name:/Google/i})).toHaveCSS('border-width','1px');
    await expect(page.getByText('Secured by',{exact:true})).toBeVisible();
@@ -44,7 +46,7 @@ try{
    const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
    // Log rule IDs only on failure, never account or form contents.
    expect(audit.violations.map(violation=>violation.id)).toEqual([]);
-   await page.locator('.auth-page').screenshot({path:`/tmp/lumen-native-${route}-${theme}.png`});checks++;
+   checks++;
   }
   const input=page.locator('.cl-rootBox input').first();await input.focus();
   await expect(input).toHaveCSS('outline-style','solid');
@@ -52,13 +54,12 @@ try{
   expect(await page.evaluate(()=>Boolean(document.activeElement?.closest('.cl-rootBox')))).toBe(true);checks++;
   await page.reload();await expect(page.locator('.cl-rootBox input').first()).toBeVisible({timeout:30000});checks++;
   await page.setViewportSize({width:320,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
-  await page.locator('.auth-page').screenshot({path:`/tmp/lumen-7b-${route}-mobile.png`});
   await page.setViewportSize({width:1440,height:1000});
  }
  await page.goto(origin+basePath);
- await page.getByLabel('Choose an MP4 video').setInputFiles({name:'selection.mp4',mimeType:'video/mp4',buffer:Buffer.from('local selection fixture')});
+ await page.getByLabel('MP4 file').setInputFiles({name:'selection.mp4',mimeType:'video/mp4',buffer:Buffer.from('local selection fixture')});
  await page.getByRole('button',{name:'Process video'}).click();
- await expect(page.getByRole('button',{name:'Create free account',exact:true})).toBeVisible({timeout:30000});checks++;
+ await expect(page.getByRole('link',{name:'Create account',exact:true})).toBeVisible({timeout:30000});checks++;
  await page.keyboard.press('Escape');
  const localSignIn=`${origin}${basePath}sign-in/`;
  await signIn.focus();

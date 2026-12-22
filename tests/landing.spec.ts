@@ -1,3 +1,4 @@
+import { chooseTheme } from "./theme-helper";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
@@ -9,13 +10,13 @@ test("landing content and verified examples are prerendered and readable without
   browser,
 }) => {
   const html = await readFile("build/client/index.html", "utf8");
-  expect(html).toContain("Video processing,");
-  expect(html).toContain("sample-video.mp4");
+  expect(html).toContain("Video processing through an API.");
+  expect(html).toContain("flower.mp4");
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto(home);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Video processing,through an API.",
+    "Video processing through an API.",
   );
   for (const id of [
     "product-preview",
@@ -26,16 +27,11 @@ test("landing content and verified examples are prerendered and readable without
   ])
     await expect(page.locator(`#${id}`)).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Get Started", exact: true }),
+    page.getByRole("link", { name: "Read the docs", exact: true }),
   ).toHaveAttribute("href", `${basePath}${docsPath.slice(1)}`);
-  await expect(
-    page
-      .locator("#project-status")
-      .getByRole("link", { name: "Read the development status" }),
-  ).toHaveAttribute("href", `${basePath}docs/project/development-status/`);
-  await expect(page.locator("#project-status")).toContainText(
-    "The playground needs your own running API and Clerk configuration.",
-  );
+  await expect(page.getByRole("link", { name: "Open the playground" }))
+    .toHaveAttribute("href", "#playground");
+  await expect(page.getByRole("link", { name: "Open dashboard" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "rendition downloads" }),
   ).toHaveAttribute("href", `${basePath}docs/api/get-rendition/`);
@@ -72,7 +68,7 @@ test("landing content and verified examples are prerendered and readable without
   expect(requests[1]).toContain("Content-Length: $FILE_SIZE");
   expect(requests[1]).toContain('--data-binary "@$FILE"');
   await expect(page.locator("#product-preview")).toContainText(
-    "Ingestion complete does not mean processing is finished.",
+    "Sample footage from MDN",
   );
   for (const name of ["Metadata", "Thumbnail", "Renditions"])
     await expect(
@@ -84,6 +80,16 @@ test("landing content and verified examples are prerendered and readable without
     page.getByRole("button", { name: "Play simulation" }),
   ).toHaveCount(0);
   await context.close();
+});
+
+test("API workflow reveals on scroll without changing its content", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(basePath);
+  const section = page.locator(".home-reveal").filter({ has: page.locator("#developer-experience") });
+  await expect(section).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 38)");
+  await section.evaluate(element => element.scrollIntoView({ block: "start" }));
+  await expect(section).toHaveCSS("transform", "none");
+  await expect(page.locator(".api-workflow-card")).not.toHaveCSS("padding-top", "0px");
 });
 
 test("pipeline play/pause/replay preserves independent states and never calls an API", async ({
@@ -187,7 +193,7 @@ test("landing reflows, supports both themes and copyable API commands", async ({
     ).toBe(true);
   }
   for (const theme of ["light", "dark"]) {
-    await page.getByRole("combobox", { name: "Theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   }
   await page.setViewportSize({ width: 320, height: 812 });
@@ -210,7 +216,7 @@ test("landing has no automated accessibility violations on desktop/mobile in bot
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const theme of ["light", "dark"]) {
-      await page.getByRole("combobox", { name: "Theme" }).selectOption(theme);
+      await chooseTheme(page, theme);
       expect(
         (
           await new AxeBuilder({ page })

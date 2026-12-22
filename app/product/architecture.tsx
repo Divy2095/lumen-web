@@ -2,7 +2,7 @@ import { ArrowDown } from "lucide-react";
 
 export function Architecture() {
   return <section id="architecture" className="landing-section architecture-section" aria-labelledby="architecture-title">
-    <div className="section-heading"><div><p className="section-index">04 / Architecture</p><h2 id="architecture-title">A pipeline you can<br />reason about.</h2></div><p>The API accepts work. PostgreSQL records it. A separate publisher and workers carry it through. You operate these services alongside local file storage.</p></div>
+    <div className="section-heading"><div><h2 id="architecture-title">A pipeline you can<br />reason about.</h2></div><p>The API accepts work. PostgreSQL records it. A separate publisher and workers carry it through. You operate these services alongside local file storage.</p></div>
     <figure className="architecture-figure"><div className="architecture-flow">
       <div className="architecture-node"><span className="technical-label">Request boundary</span><h3>Fastify API</h3><p>Authenticate the project,<br />register and ingest MP4.</p></div>
       <ArrowDown aria-hidden="true" className="architecture-arrow" size={18} />

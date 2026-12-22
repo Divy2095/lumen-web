@@ -1,23 +1,11 @@
-# Contributing
+# Troubleshooting requests
 
-Include the affected revision and enough detail for another developer to reproduce the issue.
+Collect the details needed to diagnose a failed upload or processing request.
 
-## Before proposing a change
+## Check the failed request
 
-Use the backend repository for API and worker issues, and the website repository for docs and site issues. For a docs correction, link the page and the source that disagrees with it.
+Record the request path, HTTP status and error code. Use the [error reference](/docs/guides/error-handling/) to check whether the request can be retried.
 
-## Useful issue information
+## Correlate processing results
 
-Include the commit, relevant source file/route, expected versus observed behavior and a minimal reproduction. Clearly identify whether the report concerns committed code or local uncommitted work. Remove API keys, tokens, passwords, private media and sensitive filesystem paths.
-
-Discuss schema, lifecycle and authentication changes before implementing them. For documentation issues, cite the page and the source contract that differs. The source-reference links on articles identify the reviewed baseline.
-
-## Backend validation boundary
-
-The backend's `npm test` runs database-free tests. Integration tests use a disposable PostgreSQL database, Redis, and storage. Follow the [isolated test setup](https://github.com/Divy2095/Lumen/blob/7becbbf61c6a57bf11eeb1dd19a83276a4972e06/docs/isolated-integration-tests.md) instead of running them against your development services.
-
-## Website validation
-
-In the website checkout, `npm run validate` typechecks, builds the static site and Pagefind index, checks documentation links, and runs the Node and Chromium suites. Set `VITE_CLERK_PUBLISHABLE_KEY` to `disabled-for-offline-tests` for that invocation to test the unconfigured site without editing `.env.local`.
-
-`npm run preview` serves the production build locally at `http://127.0.0.1:4173/lumen-web/` with real 404 responses. Stop a manual preview before running browser tests; they start their own server. The mocked playground tests do not establish live Clerk or wire-level upload compatibility, and local static checks do not verify GitHub Pages hosting.
+Keep the media ID and timestamp handy. Leave credentials, upload tokens, and private media out of shared diagnostics.

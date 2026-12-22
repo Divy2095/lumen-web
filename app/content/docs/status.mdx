@@ -1,31 +1,11 @@
-# Development status
+# Playground setup
 
-The current backend supports local MP4 uploads, metadata extraction, thumbnails, and MP4 renditions.
+Connect the playground to your Lumen API and sign in to process an MP4.
 
-## Documentation baseline
+## Configure the browser
 
-The setup guide and project-key API reference target backend commit `7becbbf61c6a57bf11eeb1dd19a83276a4972e06`. The browser playground's transcoding status contract targets `de1a6c22d854cfb3e327737d2d646b4740fe4299`.
+Set `VITE_CLERK_PUBLISHABLE_KEY` to your Clerk publishable key and `VITE_LUMEN_API_BASE_URL` to the API origin. Configure `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`, and `CORS_ALLOWED_ORIGINS` on the backend. Use the exact browser origin, including its port.
 
-## Committed implementation
+## Process a video
 
-The project-key API registers files and retrieves assets, thumbnails, and renditions. A separate upload token authorizes the file transfer. Operators use the CLI to issue, rotate, and revoke project keys.
-
-The backend also has Clerk-authenticated browser routes for project lookup, registration, processing status, and thumbnail retrieval. They give the playground access to a curated set of metadata without exposing project keys.
-
-## Local playground
-
-Run the playground against your own configured backend. In the website's `.env.local`, set `VITE_CLERK_PUBLISHABLE_KEY` to your Clerk publishable key and `VITE_LUMEN_API_BASE_URL` to the backend origin, for example `http://127.0.0.1:3000`. Keep the project key and Clerk secret out of `VITE_` variables.
-
-In the backend's `.env`, configure `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`, and `CORS_ALLOWED_ORIGINS`. The browser origin (for example, `http://127.0.0.1:5173`) must match both allowlists exactly, including its port. Restart both apps after changing their configuration.
-
-An operator must link the Clerk subject to an existing account with exactly one active project. See the [backend's Clerk integration guide](https://github.com/Divy2095/Lumen/blob/de1a6c22d854cfb3e327737d2d646b4740fe4299/docs/clerk-browser-integration.md). Start the API, outbox publisher, and worker separately with their shared local services and storage. The API URL is an origin without `/v1` or `/lumen-web/`; a visitor's loopback address points to their own computer. Keep local API configuration out of public builds.
-
-The playground accepts MP4 files up to 25 MiB and displays metadata and a thumbnail. [Optional transcoding](/docs/guides/processing/#authenticated-browser-playground) is off by default and shows recorded per-profile outcomes when enabled. A signed-out user follows the hosted Clerk sign-in flow and selects the file again after returning; the browser does not persist the file across redirects.
-
-## Partial and planned work
-
-The operator CLI manages webhook endpoint configuration. Workers do not send webhook deliveries yet. See the [roadmap](/docs/project/roadmap/) for other planned work.
-
-## Runtime evidence
-
-The operator confirmed a local browser workflow with Clerk sign-in, operator identity linking, MP4 registration and upload, metadata, and thumbnail generation. In a later browser run the operator observed completed 360p, 480p, and 720p jobs and a recorded 1080p skip. This confirms the reported workflow, not playback, downloads, file readability, or full live acceptance. A fresh installation and hosted deployment are also unverified.
+Open the [playground](/playground/), sign in, and select one of your projects. The playground accepts MP4 files up to 25 MiB and shows metadata and a thumbnail. You can also request [transcoding](/docs/guides/processing/#authenticated-browser-playground).

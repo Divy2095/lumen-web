@@ -1,14 +1,16 @@
-import { useAuth, useClerk } from '@clerk/react';
-import { useEffect, useState } from 'react';
-import { Button } from '../ui/button';
-import { basePath } from '../../site.config';
+import { useAuth } from '@clerk/react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { authLink } from '../dashboard/location';
 import { PlaygroundProcessing } from './playground-processing';
+import { PlaygroundProjects } from '../dashboard/playground-projects';
 import type { TranscodingSelection } from './playground-api';
-const returnPath=`${basePath}#playground`;
-export default function PlaygroundAuth({file, selection}: { file: File; selection: TranscodingSelection }){
- const {isLoaded,isSignedIn,getToken,userId,sessionId}=useAuth();const clerk=useClerk();const [error,setError]=useState('');
+export default function PlaygroundAuth({file, selection, projectId}: { file: File; selection: TranscodingSelection; projectId?: string }){
+ const {isLoaded,isSignedIn,getToken,userId,sessionId}=useAuth();
  const session = isLoaded && isSignedIn && userId && sessionId ? `${userId}:${sessionId}` : null;
  const [confirmedSession, setConfirmedSession] = useState<string | null>(null);
+ const [needsProject, setNeedsProject] = useState(false);
+ const chooseProject = useCallback(() => setNeedsProject(true), []);
  useEffect(() => {
   if (confirmedSession === null && session) setConfirmedSession(session);
   else if (confirmedSession && confirmedSession !== session) setConfirmedSession('');
@@ -18,8 +20,15 @@ export default function PlaygroundAuth({file, selection}: { file: File; selectio
  }
  if(!isLoaded)return <p role="status">Checking sign-in status. If this persists, check your connection and try again.</p>;
  if(isSignedIn)return session && confirmedSession === session
-  ? <PlaygroundProcessing file={file} selection={selection} getToken={getToken}/>
+  ? !projectId && needsProject
+    ? <PlaygroundProjects getToken={getToken}>{id =>
+      <PlaygroundProcessing file={file} selection={selection} getToken={getToken} projectId={id} />
+    }</PlaygroundProjects>
+    : <PlaygroundProcessing file={file} selection={selection} getToken={getToken}
+        projectId={projectId} chooseProject={projectId ? undefined : chooseProject} />
   : <p role="status">Checking sign-in status…</p>;
- async function authenticate(signUp:boolean){try{if(signUp)await clerk.redirectToSignUp({signUpForceRedirectUrl:returnPath,signInForceRedirectUrl:returnPath});else await clerk.redirectToSignIn({signUpForceRedirectUrl:returnPath,signInForceRedirectUrl:returnPath});}catch{setError('Authentication could not start. Please try again.');}}
- return <><p>Sign in or create an account to send this video to the configured Lumen API for processing.</p><p>You will need to select your file again after authentication. Nothing is uploaded while you are signed out.</p><div className="landing-actions"><Button variant="primary" onClick={()=>void authenticate(true)}>Create free account</Button><Button onClick={()=>void authenticate(false)}>Sign in</Button></div><p role="alert">{error}</p></>;
+ return <><p>Sign in to process your video. Select the file again when you return.</p><div className="landing-actions">
+  <Link className="button button-primary" to={authLink("sign-in", "/#playground")}>Sign in</Link>
+  <Link className="button button-secondary" to={authLink("sign-up", "/#playground")}>Create account</Link>
+ </div></>;
 }

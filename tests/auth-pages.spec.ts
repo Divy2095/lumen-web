@@ -13,6 +13,7 @@ for (const [path, title] of [
     expect(response.status()).toBe(200);
     expect(await response.text()).toContain(title);
     await page.goto(url + "#verify-email-address");
+    await expect(page.locator(".site-header")).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
     await expect(
       page.getByText(
@@ -24,7 +25,7 @@ for (const [path, title] of [
     await page.getByRole("link", { name: "Back to the playground" }).click();
     await expect(page).toHaveURL(basePath + "#playground");
     await expect(
-      page.getByRole("button", { name: "Process video" }),
-    ).toBeDisabled();
+      page.getByRole("button", { name: "Choose video" }),
+    ).toBeVisible();
   });
 }

@@ -1,8 +1,8 @@
 import { AccountControl } from "./auth/account";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
-import { ArrowUpRight, Menu, Search as SearchIcon } from "lucide-react";
-import { docsPath, githubUrl } from "../site.config";
+import { Menu, Search as SearchIcon } from "lucide-react";
+import { docsPath } from "../site.config";
 import { Button } from "./ui/button";
 import { Modal } from "./ui/modal";
 import { ThemeControl } from "./theme";
@@ -28,7 +28,7 @@ export function Header({ onSearch }: { onSearch: () => void }) {
   const links = <>
     <NavLink to="/" end>Product</NavLink>
     <NavLink to={docsPath} className={() => pathname.includes("/docs/") ? "active" : ""}>Documentation</NavLink>
-    <a href={githubUrl}>GitHub <ArrowUpRight size={14} aria-hidden="true" /></a>
+    <NavLink to="/dashboard/">Dashboard</NavLink>
   </>;
   return <header ref={header} className="site-header" data-pagefind-ignore><div className="header-inner">
     <Link to="/" className="wordmark" aria-label="Lumen home">Lumen<span className="wordmark-dot" aria-hidden="true">.</span></Link>
@@ -48,8 +48,7 @@ export function Header({ onSearch }: { onSearch: () => void }) {
 
 export function Footer() {
   return <footer className="site-footer" data-pagefind-ignore><div className="footer-inner">
-    <div><Link to="/" className="footer-wordmark">Lumen</Link><p>Open-source media infrastructure.<br />Early development.</p></div>
-    <nav aria-label="Footer navigation"><Link to={docsPath}>Documentation</Link><a href={githubUrl}>GitHub</a><a href="https://github.com/Divy2095/lumen-web">Website source</a></nav>
-    <p className="footer-note">Early-development project.<br />Source-based documentation.<br />Backend package declares ISC.</p>
+    <div><Link to="/" className="footer-wordmark">Lumen</Link><p>Video processing through an API.</p></div>
+    <nav aria-label="Footer navigation"><Link to={docsPath}>Documentation</Link><Link to="/playground/">Playground</Link><Link to="/dashboard/">Dashboard</Link></nav>
   </div></footer>;
 }

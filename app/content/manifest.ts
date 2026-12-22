@@ -75,7 +75,7 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/installation.tsx",
     "title": "Installation and configuration",
     "group": "Getting started",
-    "description": "Clone the backend, install its locked dependencies, and configure it for local development.",
+    "description": "Install Lumen’s backend dependencies and configure your local environment.",
     "sources": [
       "package.json",
       ".env.example",
@@ -406,9 +406,9 @@ export const documents: readonly DocumentEntry[] = [
     "slug": "status",
     "path": "docs/project/development-status",
     "file": "routes/docs/status.tsx",
-    "title": "Development status",
+    "title": "Playground setup",
     "group": "Project",
-    "description": "The current backend supports local MP4 uploads, metadata extraction, thumbnails, and MP4 renditions.",
+    "description": "Connect the playground to your Lumen API and sign in to process an MP4.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -439,9 +439,9 @@ export const documents: readonly DocumentEntry[] = [
     "slug": "contributing",
     "path": "docs/project/contributing",
     "file": "routes/docs/contributing.tsx",
-    "title": "Contributing",
+    "title": "Troubleshooting requests",
     "group": "Project",
-    "description": "Include the affected revision and enough detail for another developer to reproduce the issue.",
+    "description": "Collect the details needed to diagnose a failed upload or processing request.",
     "sources": [
       "AGENTS.md",
       "package.json",

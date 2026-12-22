@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/button';
-import { PlaygroundApi, safeError, validateVideo, PlaygroundError, SessionUnavailable, transcodingDisabled, type GetSessionToken, type MediaStatus, type TranscodingSelection } from './playground-api';
+import { Busy } from '../dashboard/ui';
+import { PlaygroundApi, safeError, validateVideo, PlaygroundError, ProjectSelectionRequired, SessionUnavailable, transcodingDisabled, type GetSessionToken, type MediaStatus, type TranscodingSelection } from './playground-api';
 import { formatMetadata, pollMedia, PollingTimeout, processingSummary, ThumbnailUrl } from './playground-flow';
+import { OutputComparison, RenditionActions } from './playground-renditions';
 
 type Phase = 'checking' | 'registering' | 'uploading' | 'processing' | 'complete' | 'error' | 'timeout' | 'stopped';
 const descriptions: Record<Phase, string> = {
@@ -38,8 +40,9 @@ const skipExplanations = {
   SOURCE_RESOLUTION_TOO_LOW: 'The source cannot be scaled down to valid dimensions for this profile.',
 };
 
-export function PlaygroundProcessing({ file, getToken, selection = transcodingDisabled }: {
-  file: File; getToken: GetSessionToken; selection?: TranscodingSelection;
+export function PlaygroundProcessing({ file, getToken, selection = transcodingDisabled, projectId, chooseProject }: {
+  file: File; getToken: GetSessionToken; selection?: TranscodingSelection; projectId?: string;
+  chooseProject?: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>('checking');
   const [error, setError] = useState('');
@@ -106,7 +109,7 @@ export function PlaygroundProcessing({ file, getToken, selection = transcodingDi
     async function process() {
       let registering = false;
       try {
-        const api = new PlaygroundApi(apiBase, options => tokenProvider.current(options));
+        const api = new PlaygroundApi(apiBase, options => tokenProvider.current(options), undefined, projectId);
         const linked = await api.project(current.signal);
         current.signal.throwIfAborted();
         setProject(linked.name);
@@ -121,12 +124,14 @@ export function PlaygroundProcessing({ file, getToken, selection = transcodingDi
         await api.upload(file, registration, current.signal);
         await finish(api, registration.id, current.signal);
       } catch (error) {
-        if (!current.signal.aborted) reportError(error, registering && !asset.current);
+        if (current.signal.aborted) return;
+        if (!registering && error instanceof ProjectSelectionRequired && chooseProject) chooseProject();
+        else reportError(error, registering && !asset.current);
       }
     }
     void process();
     return () => { current.abort(); controller.current?.abort(); thumbnailUrl.current.clear(); };
-  }, [file, apiBase, selection]);
+  }, [file, apiBase, selection, projectId, chooseProject]);
 
   async function checkStatus() {
     if (!asset.current) return;
@@ -134,7 +139,7 @@ export function PlaygroundProcessing({ file, getToken, selection = transcodingDi
     const current = new AbortController(); controller.current = current;
     setWarning(''); setError('');
     try {
-      await finish(new PlaygroundApi(apiBase, options => tokenProvider.current(options)), asset.current, current.signal);
+      await finish(new PlaygroundApi(apiBase, options => tokenProvider.current(options), undefined, projectId), asset.current, current.signal);
     } catch (error) {
       if (!current.signal.aborted) reportError(error);
     }
@@ -155,7 +160,7 @@ export function PlaygroundProcessing({ file, getToken, selection = transcodingDi
     result = 'Upload received. Background processing is still being checked.';
   }
   return <div className="playground-processing">
-    <p role="status" aria-live="polite" aria-atomic="true">{result}</p>
+    {busy ? <Busy label={result} /> : <p role="status" aria-live="polite" aria-atomic="true">{result}</p>}
     {project && <p>Project: <strong>{project}</strong></p>}
     <p role="alert">{error}</p>
     {media && <div className="playground-results">
@@ -176,23 +181,19 @@ export function PlaygroundProcessing({ file, getToken, selection = transcodingDi
         <h4>Renditions</h4>
         <p>Profile resolution: <strong>{resolutionLabels[media.transcoding.resolution]}</strong></p>
         {media.transcoding.profiles.length > 0 && <ul aria-label="Requested renditions">
-          {media.transcoding.profiles.map(({ profile, outcome, job_status, skip_reason, current_output }) =>
+          {media.transcoding.profiles.map(({ profile, outcome, job_status, skip_reason }) =>
             <li key={profile}>
               <strong>{profile}: {outcome === 'ready' ? 'Current output recorded' : outcome}</strong>
               {job_status && <p>Latest job: {job_status}</p>}
               {skip_reason && <p>{skipExplanations[skip_reason]}</p>}
-              {current_output && <dl className="playground-metadata">
-                <div><dt>Dimensions</dt><dd>{current_output.width !== null && current_output.height !== null
-                  ? `${current_output.width} × ${current_output.height}` : 'Not available'}</dd></div>
-                <div><dt>File size</dt><dd>{current_output.file_size_bytes.toLocaleString('en')} bytes</dd></div>
-                {current_output.duration_seconds !== null && <div><dt>Duration</dt><dd>{current_output.duration_seconds} s</dd></div>}
-                {current_output.video_codec !== null && <div><dt>Video codec</dt><dd>{current_output.video_codec}</dd></div>}
-                {current_output.audio_codec !== null && <div><dt>Audio codec</dt><dd>{current_output.audio_codec}</dd></div>}
-              </dl>}
             </li>)}
         </ul>}
         {media.transcoding.profiles.some(profile => profile.current_output) &&
           <p className="source-note">Recorded output metadata does not confirm the file is still readable.</p>}
+        <OutputComparison media={media} />
+        <RenditionActions key={phase === 'stopped' ? 'stopped' : 'active'} media={media} onSessionLost={reportError}
+          read={(profile, output, signal) => new PlaygroundApi(apiBase, options => tokenProvider.current(options))
+            .rendition(media.id, profile, output, signal)} />
       </div>}
     </div>}
     {warning && <p role="status">{warning}</p>}

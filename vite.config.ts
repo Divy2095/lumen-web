@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 import { basePath } from "./site.config.ts";
 import tailwindcss from "@tailwindcss/vite";
 import { remarkDocumentHeadings } from "./scripts/document-headings.ts";
+import { devSearch } from "./scripts/dev-search.ts";
 
 const highlighting = {
   themes: { light: "github-light", dark: "github-dark" },
@@ -15,6 +16,7 @@ const highlighting = {
 export default defineConfig({
   base: basePath,
   plugins: [
+    devSearch(),
     tailwindcss(),
     { enforce: "pre", ...mdx({ remarkPlugins: [remarkDocumentHeadings], rehypePlugins: [[rehypeShiki, highlighting]] }) },
     reactRouter(),

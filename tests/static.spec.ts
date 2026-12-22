@@ -1,3 +1,4 @@
+import { chooseTheme } from "./theme-helper";
 import { test, expect } from "@playwright/test";
 import { readFile, readdir } from "node:fs/promises";
 import { basePath, documents } from "../site.config";
@@ -38,7 +39,9 @@ test("all documents have static HTML and representative routes refresh without J
     });
     expect(redirect.status()).toBe(301);
   }
-  expect((await request.get(`${basePath}docs/missing/`)).status()).toBe(404);
+  const missing = await request.get(`${basePath}docs/missing/`);
+  expect(missing.status()).toBe(404);
+  expect(await missing.text()).toContain("<title>Page not found | Lumen</title>");
   expect((await request.get("/assets/missing.js")).status()).toBe(404);
   expect((await readdir("build")).sort()).toEqual(["client"]);
   await context.close();
@@ -70,13 +73,13 @@ test("MDX hydrates with copy, highlighting, anchors, history and client navigati
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
     "npm ci",
   );
+  const theme = page.getByRole("button", { name: "Dark theme", exact: true });
+  await chooseTheme(page, "light");
   const light = await page
     .locator("pre.shiki")
     .first()
     .evaluate((el) => getComputedStyle(el).backgroundColor);
-  await page
-    .getByRole("combobox", { name: "Theme", exact: true })
-    .selectOption("dark");
+  await chooseTheme(page, "dark");
   const dark = await page
     .locator("pre.shiki")
     .first()

@@ -4,6 +4,7 @@ import { ArrowUpRight, Search as SearchIcon } from "lucide-react";
 import { basePath, documents } from "../site.config";
 import { Button } from "./ui/button";
 import { Modal } from "./ui/modal";
+import { Busy } from "./dashboard/ui";
 
 type Result = { url: string; meta: { title?: string }; excerpt: string };
 type Pagefind = { search: (query: string) => Promise<{ results: { data: () => Promise<Result> }[] }> };
@@ -23,12 +24,11 @@ export function Search({ open, onClose }: { open: boolean; onClose: () => void }
   }, [open]);
   function updateQuery(value: string) {
     setQuery(value);
-    if (value.trim()) return;
     generation.current++;
     setResults([]);
     setFailed(false);
     setBusy(false);
-    setStatus("Search across Lumen documentation.");
+    setStatus(value.trim() ? "Press Enter to search." : "Search across Lumen documentation.");
   }
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,7 +61,7 @@ export function Search({ open, onClose }: { open: boolean; onClose: () => void }
       <Button type="submit" disabled={busy} variant="ghost" className="search-submit">{failed ? "Retry" : "Search"}</Button>
     </form>
     <div className="search-summary">
-      <p role="status" className="search-status">{status}</p>
+      {busy ? <Busy label={status} /> : <p role="status" className="search-status">{status}</p>}
       {!query.trim() && !results.length && !failed && !busy && <p className="search-hint">Start typing to find guides and API references.</p>}
     </div>
     <ul className="search-results">{results.map(result => <li key={result.url}>
@@ -73,6 +73,6 @@ export function Search({ open, onClose }: { open: boolean; onClose: () => void }
       </Link>
     </li>)}</ul>
     {failed && <nav aria-label="Browse documentation" className="search-fallback">{documents.map(doc => <Link key={doc.path} to={`/${doc.path}/`} onClick={onClose}>{doc.title}</Link>)}</nav>}
-    <div className="search-footer"><span>Powered by Pagefind</span><span><kbd>Esc</kbd> to close</span></div>
+    <div className="search-footer"><span><kbd>Esc</kbd> to close</span></div>
   </Modal>;
 }

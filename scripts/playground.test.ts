@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PlaygroundApi, PlaygroundError, apiOrigin, assetUrl, safeError, validateVideo, maxVideoBytes, type MediaStatus } from '../app/product/playground-api.ts';
+import { PlaygroundApi, PlaygroundError, SessionUnavailable, apiOrigin, assetUrl, safeError, validateVideo, maxVideoBytes, maxRenditionBytes, type MediaStatus } from '../app/product/playground-api.ts';
 import { pollMedia, PollingTimeout, processingSummary, ThumbnailUrl, formatMetadata } from '../app/product/playground-flow.ts';
 
 const origin = 'http://127.0.0.1:3000';
@@ -31,6 +31,88 @@ const transcoding = (): Transcoding => ({
   })),
 });
 const withTranscoding = () => ({ ...data(), transcoding: transcoding() });
+const smallOutput = () => ({ ...transcoding().profiles[0].current_output!, file_size_bytes: 4 });
+
+test('retrieves an exact full MP4 with fresh Clerk authentication and no Range or ambient credentials', async () => {
+  const bytes = new Uint8Array([1, 2, 3, 4]);
+  let tokens = 0;
+  const api = new PlaygroundApi(origin, async options => {
+    assert.deepEqual(options, { skipCache: true });
+    return `fixture-${++tokens}`;
+  }, async (url, options) => {
+    assert.equal(url, `${origin}${smallOutput().url}`);
+    const headers = new Headers(options?.headers);
+    assert.equal(headers.get('authorization'), `Bearer fixture-${tokens}`);
+    assert.equal(headers.has('range'), false);
+    assert.equal(options?.credentials, 'omit');
+    assert.equal(options?.redirect, 'error');
+    assert.equal(options?.cache, 'no-store');
+    return new Response(bytes, { headers: { 'content-type': 'video/mp4', 'content-length': '4' } });
+  });
+  for (let index = 0; index < 2; index++) {
+    const blob = await api.rendition(id, '360p', smallOutput(), signal());
+    assert.equal(blob.type, 'video/mp4');
+    assert.deepEqual(new Uint8Array(await blob.arrayBuffer()), bytes);
+  }
+  assert.equal(tokens, 2);
+  await assert.rejects(api.rendition(id, '360p', { ...smallOutput(), url: `https://elsewhere.test${smallOutput().url}` }, signal()), PlaygroundError);
+  await assert.rejects(api.rendition(id, '480p', smallOutput(), signal()), PlaygroundError);
+  await assert.rejects(api.rendition(id, '360p', { ...smallOutput(), file_size_bytes: maxRenditionBytes + 1 }, signal()), /50 MiB/);
+  assert.equal(tokens, 2);
+});
+
+test('rendition reads reject partial, invalid, truncated and oversized responses and sanitize denials', async () => {
+  let response: Response;
+  const api = new PlaygroundApi(origin, async () => 'fixture', async () => response);
+  for (const [status, mime, length, size, message] of [
+    [206, 'video/mp4', '4', 4, /unexpected response/],
+    [200, 'text/html', '4', 4, /unexpected response/],
+    [200, 'video/mp4', 'bad', 4, /unexpected response/],
+    [200, 'video/mp4', '3', 4, /does not match/],
+    [200, 'video/mp4', null, 0, /does not match/],
+    [200, 'video/mp4', '4', 3, /does not match/],
+    [200, 'video/mp4', null, 5, /does not match/],
+    [200, 'video/mp4', String(maxRenditionBytes + 1), 0, /50 MiB/],
+    [401, 'text/plain', null, 4, SessionUnavailable],
+    [403, 'text/plain', null, 4, /rejected/],
+    [404, 'text/plain', null, 4, /unavailable/],
+    [409, 'text/plain', null, 4, /latest job status/],
+    [429, 'text/plain', null, 4, /limiting rendition requests \(HTTP 429\)/],
+    [500, 'text/plain', null, 4, /could not serve this rendition \(HTTP 500\)/],
+    [503, 'text/plain', null, 4, /authentication service is unavailable \(HTTP 503\)/],
+  ] as const) {
+    const headers = new Headers({ 'content-type': mime });
+    if (length !== null) headers.set('content-length', length);
+    response = new Response(new Uint8Array(size), { status, headers });
+    await assert.rejects(api.rendition(id, '360p', smallOutput(), signal()), message);
+  }
+  let cancelled = false;
+  response = new Response(new ReadableStream({
+    start(stream) { stream.enqueue(new Uint8Array(maxRenditionBytes + 1)); },
+    cancel() { cancelled = true; },
+  }), { headers: { 'content-type': 'video/mp4' } });
+  await assert.rejects(api.rendition(id, '360p', { ...smallOutput(), file_size_bytes: maxRenditionBytes }, signal()), /50 MiB/);
+  assert.equal(cancelled, true);
+});
+
+test('rendition deadline covers both token acquisition and reading the response body', async t => {
+  const original = AbortSignal.timeout;
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    assert.equal(ms, 60_000);
+    return original(15);
+  });
+  const keepAlive = setTimeout(() => {}, 2000);
+  try {
+    const waitingForToken = new PlaygroundApi(origin, () => new Promise(() => {}), async () => assert.fail('no request'));
+    await assert.rejects(waitingForToken.rendition(id, '360p', smallOutput(), signal()), /timed out after 60 seconds/);
+    let cancelled = false;
+    const waitingForBody = new PlaygroundApi(origin, async () => 'fixture', async () => new Response(new ReadableStream({
+      cancel() { cancelled = true; },
+    }), { headers: { 'content-type': 'video/mp4' } }));
+    await assert.rejects(waitingForBody.rendition(id, '360p', smallOutput(), signal()), /timed out after 60 seconds/);
+    assert.equal(cancelled, true);
+  } finally { clearTimeout(keepAlive); }
+});
 
 test('validates MP4 extension, MIME, empty files, filename and 25 MiB limit', () => {
   assert.equal(validateVideo(file()), '');

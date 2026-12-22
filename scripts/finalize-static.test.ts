@@ -4,14 +4,14 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { normalizeStaticOutput } from "./finalize-static.ts";
-import { basePath, documents } from "../site.config.ts";
+import { basePath, documents, utilityPaths } from "../site.config.ts";
 
 test("Pages normalization replaces SPA shell, preserves assets/404, and removes only generated intermediate trees", async () => {
   const temp = await mkdtemp(join(tmpdir(), "lumen-normalize-"));
   const client = join(temp, "client");
   const server = join(temp, "server");
   try {
-    for (const path of ["", "auth-poc/", "sign-in/", "sign-up/", ...documents.map(doc => `${doc.path}/`)]) {
+    for (const path of ["", ...utilityPaths, ...documents.map(doc => `${doc.path}/`)]) {
       const directory = join(client, basePath, path);
       await mkdir(directory, { recursive: true });
       await writeFile(join(directory, "index.html"), `prerendered:${path}`);

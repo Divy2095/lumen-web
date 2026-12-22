@@ -2,16 +2,22 @@ import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Copy, Info, Link as LinkIcon } from "lucide-react";
 import { Button } from "./ui/button";
 import { useOutletContext } from "react-router";
+import AnimatedContent from "./ui/react-bits/AnimatedContent";
+import { WorkspaceCard } from "./dashboard/ui";
 
 export function ArticleTitle({ children }: { children?: ReactNode }) {
   const { headings } = useOutletContext<{ headings: readonly { id: string; title: string }[] }>();
-  return <><h1 data-pagefind-meta="title">{children}</h1><details className="mobile-contents" data-pagefind-ignore><summary>On this page</summary><ul>{headings.map(heading => <li key={heading.id}><a href={`#${heading.id}`}>{heading.title}</a></li>)}</ul></details></>;
+  return <><AnimatedContent trigger="mount" initialOpacity={0.9} distance={6} duration={0.24}>
+    <h1 data-pagefind-meta="title">{children}</h1>
+  </AnimatedContent><details className="mobile-contents" data-pagefind-ignore><summary>On this page</summary><ul>{headings.map(heading => <li key={heading.id}><a href={`#${heading.id}`}>{heading.title}</a></li>)}</ul></details></>;
 }
 
 export function StatusBadge({ children }: { children: ReactNode }) { return <span className="status-badge">{children}</span>; }
 
 export function Callout({ title, children }: { title: string; children: ReactNode }) {
-  return <aside className="callout"><Info size={17} aria-hidden="true" /><div><p className="callout-title">{title}</p><div>{children}</div></div></aside>;
+  return <AnimatedContent initialOpacity={0.88} distance={8} duration={0.28}>
+    <WorkspaceCard><aside className="callout"><Info size={17} aria-hidden="true" /><div><p className="callout-title">{title}</p><div>{children}</div></div></aside></WorkspaceCard>
+  </AnimatedContent>;
 }
 
 export function Heading({ id, title }: { id: string; title: string }) {

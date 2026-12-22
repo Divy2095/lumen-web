@@ -1,5 +1,5 @@
 import Content, { headings } from "../../content/docs/status.mdx";
 import { documentationComponents } from "../../docs-components";
 export const handle = { headings };
-export function meta() { return [{ title: "Development status | Lumen documentation" }, { name: "description", content: "The current backend supports local MP4 uploads, metadata extraction, thumbnails, and MP4 renditions." }]; }
+export function meta() { return [{ title: "Playground setup | Lumen documentation" }, { name: "description", content: "Connect the playground to your Lumen API and sign in to process an MP4." }]; }
 export default function Document() { return <article data-pagefind-body><Content components={documentationComponents} /></article>; }

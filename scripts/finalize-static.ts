@@ -1,14 +1,14 @@
 import { access, cp, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { basePath, documents } from "../site.config.ts";
+import { basePath, documents, utilityPaths } from "../site.config.ts";
 
 export async function normalizeStaticOutput(clientDir = "build/client", serverDir = "build/server") {
   // Router 8.5 emits prefixed HTML beside unprefixed assets. Pages supplies the
   // repository prefix itself, so move only the generated document tree up once.
   const prefixed = join(clientDir, basePath.slice(1));
   // Check every expected document before touching the generated artifact.
-  for (const path of ["", "auth-poc/", "sign-in/", "sign-up/", ...documents.map(doc => `${doc.path}/`)]) {
+  for (const path of ["", ...utilityPaths, ...documents.map(doc => doc.path)]) {
     await access(join(prefixed, path, "index.html"));
   }
   await access(join(clientDir, "404.html"));

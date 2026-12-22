@@ -1,3 +1,4 @@
+import { chooseTheme } from "./theme-helper";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { basePath, documents } from "../site.config";
@@ -13,30 +14,43 @@ async function noOverflow(page: import("@playwright/test").Page) {
   ).toBe(true);
 }
 
-test("light-first theme, persistence, System updates and pre-hydration preference", async ({
+test("shared dark-first theme, persistence, System updates and pre-hydration preference", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(installation);
   const root = page.locator("html");
-  const theme = page.getByRole("combobox", { name: "Theme", exact: true });
+  const theme = page.getByRole("button", { name: "Dark theme", exact: true });
   await expect(root).toHaveAttribute("data-hydrated", "true");
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await expect(root).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await chooseTheme(page, "light");
   await expect(root).toHaveAttribute("data-theme", "light");
-  await theme.selectOption("dark");
+  const navigation = page.getByRole("navigation", { name: "Global navigation", exact: true });
+  await navigation.getByRole("link", { name: "Product" }).click();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await expect(page.locator(".contact-hero")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await navigation.getByRole("link", { name: "Dashboard" }).click();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await chooseTheme(page, "dark");
   await expect(root).toHaveAttribute("data-theme", "dark");
   await page.reload();
-  await expect(theme).toHaveValue("dark");
+  await expect(theme).toHaveAttribute("aria-pressed", "true");
+  await navigation.getByRole("link", { name: "Documentation" }).click();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.goto(installation);
   await page
     .locator(".docs-sidebar")
     .getByRole("link", { name: "Processing lifecycle", exact: true })
     .click();
   await expect(root).toHaveAttribute("data-theme", "dark");
-  await theme.selectOption("system");
+  await page.evaluate(() => localStorage.setItem("lumen-theme", "system"));
+  await page.reload();
   await page.emulateMedia({ colorScheme: "light" });
   await expect(root).toHaveAttribute("data-theme", "light");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(root).toHaveAttribute("data-theme", "dark");
-  await theme.selectOption("light");
+  await chooseTheme(page, "light");
   await page.emulateMedia({ colorScheme: "light" });
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(root).toHaveAttribute("data-theme", "light");
@@ -62,9 +76,7 @@ test("theme remains usable with unavailable local storage", async ({
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(installation);
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
-  await page
-    .getByRole("combobox", { name: "Theme", exact: true })
-    .selectOption("dark");
+  await chooseTheme(page, "dark");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(errors).toEqual([]);
 });
@@ -93,7 +105,7 @@ test("search dialog supports keyboard, trapping, Escape and index failure recove
   await expect(
     dialog.getByText("Start typing to find guides and API references."),
   ).toBeVisible();
-  await expect(dialog.getByText("Powered by Pagefind")).toBeVisible();
+  await expect(dialog.getByText("Esc", { exact: true })).toBeVisible();
   await expect(dialog.getByText("to close")).toBeVisible();
   for (let index = 0; index < 7; index++) {
     await page.keyboard.press("Tab");
@@ -210,9 +222,7 @@ test("WCAG automated checks in both themes, mobile menus and search", async ({
     name: "Search documentation",
   });
   for (const theme of ["light", "dark"]) {
-    await page
-      .getByRole("combobox", { name: "Theme", exact: true })
-      .selectOption(theme);
+    await chooseTheme(page, theme);
     expect(
       (
         await new AxeBuilder({ page })

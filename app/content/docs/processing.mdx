@@ -24,7 +24,9 @@ If transcoding is enabled, the metadata worker schedules eligible rendition jobs
 
 The local playground leaves transcoding off by default. Enable it and select one or more profiles before processing an MP4 of up to 25 MiB. The boxes shown are maximum dimensions; the backend determines eligibility after metadata extraction.
 
-The playground uses the [browser status contract](https://github.com/Divy2095/Lumen/blob/de1a6c22d854cfb3e327737d2d646b4740fe4299/docs/clerk-browser-integration.md#transcoding-status), where `transcoding.profiles` reports each requested rendition independently. A current output can remain recorded while a newer job runs or fails. The playground displays recorded dimensions, size, duration and codecs when present. These records do not guarantee file readability. The playground does not play or download renditions.
+The playground uses the browser status contract, where `transcoding.profiles` reports each requested rendition independently. A current output can remain recorded while a newer job runs or fails. The comparison shows recorded source and rendition dimensions, size, duration and codecs when present. These records do not guarantee file readability or measure output quality.
+
+Choose a recorded rendition to load a preview or download the MP4. The browser fetches the full file on demand with a fresh Clerk token, up to 50 MiB within 60 seconds. Preview uses native video controls and does not autoplay; successful retrieval does not guarantee that every browser can decode the file. The playground holds one retrieved rendition in memory at a time. There is no HTTP range or adaptive streaming support.
 
 If polling stops or times out, **Check status again** resumes reads for the same asset. It does not register or upload again. Stopping in the browser does not cancel backend jobs.
 

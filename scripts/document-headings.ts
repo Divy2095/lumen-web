@@ -6,7 +6,7 @@ export function markdownHeadings(source: string): HeadingEntry[] {
   let fenced = false;
   const seen = new Set<string>();
   const headings: HeadingEntry[] = [];
-  for (const line of source.split("\n")) {
+  for (const line of source.split(/\r?\n/)) {
     if (/^```/.test(line)) { fenced = !fenced; continue; }
     const match = !fenced && /^(#{2,3}) (.+)$/.exec(line);
     if (!match) continue;

@@ -9,6 +9,7 @@ const mime: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml",
   ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
+  ".mp4": "video/mp4", ".webp": "image/webp",
 };
 
 // Development/test tool only: serves existing files, never rewrites to index.html.

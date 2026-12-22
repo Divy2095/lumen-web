@@ -1,11 +1,40 @@
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
-const Embedded=lazy(()=>import('./embedded'));
-class Boundary extends Component<{children:ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true};}render(){return this.state.failed?<p role="alert">Authentication could not load. Reload to try again, or return to the playground.</p>:this.props.children;}}
-export function AuthPage({mode}:{mode:'sign-in'|'sign-up'}){
- const [mounted,setMounted]=useState(false);useEffect(()=>setMounted(true),[]);
- const key=import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim();const configured=Boolean(key&&/^pk_(test|live)_/.test(key));
- return <section className="auth-page" data-pagefind-ignore><header><p className="technical-label">Lumen account</p><h1>{mode==='sign-in'?'Welcome back.':'Start with Lumen.'}</h1><p>Sign in to prepare for the connected playground. Video processing is not available in this preview.</p></header><div className="auth-form">
- {!configured?<p>Authentication is not configured. Public pages remain available.</p>:!mounted?<p>Authentication loads in your browser.</p>:<Boundary><Suspense fallback={<p role="status">Loading authentication…</p>}><Embedded mode={mode}/></Suspense></Boundary>}
- </div><p className="auth-note">Your video stays on your device. Select it again when you return.</p><Link className="text-link" to="/#playground">Back to the playground</Link></section>;
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
+import { authDestination } from "../dashboard/location";
+import { Busy } from "../dashboard/ui";
+import { clerkConfigured } from "./provider";
+
+const EmbeddedAuth = lazy(() => import("./embedded"));
+const PixelTrail = lazy(() => import("../ui/react-bits/PixelTrail"));
+
+export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
+  const { search } = useLocation();
+  const [showTrail, setShowTrail] = useState(false);
+  useEffect(() => {
+    const motion = matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)");
+    const update = () => setShowTrail(motion.matches);
+    update();
+    motion.addEventListener("change", update);
+    return () => motion.removeEventListener("change", update);
+  }, []);
+  const signingIn = mode === "sign-in";
+  return <div className="workspace-auth" data-pagefind-ignore>
+    <div className="auth-entry">
+      <Link className="wordmark" to="/" aria-label="Lumen home">Lumen<span className="wordmark-dot" aria-hidden="true">.</span></Link>
+      <div className="auth-entry-body">
+        <h1>{signingIn ? "Welcome back." : "Start with Lumen."}</h1>
+        <p>{signingIn ? "Sign in to manage your projects." : "Create an account to start your first project."}</p>
+        {clerkConfigured ? <Suspense fallback={<Busy label="Loading authentication" />}>
+          <div className="auth-form"><EmbeddedAuth mode={mode} destination={authDestination(search)} /></div>
+        </Suspense> : <p>Authentication is not configured. Public pages remain available.</p>}
+      </div>
+      <Link className="workspace-help-link" to="/#playground">Back to the playground</Link>
+    </div>
+    <div className="auth-illustration" aria-hidden="true">
+      {showTrail && <Suspense fallback={null}>
+        <PixelTrail gridSize={140} trailSize={0.072} maxAge={280} color="#777777"
+          trailColor="#eeeeee" gap={0.32} gooeyFilter={false} decay="dither" />
+      </Suspense>}
+    </div>
+  </div>;
 }

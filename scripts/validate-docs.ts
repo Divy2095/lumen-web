@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { backendRevision, basePath, documents } from "../site.config.ts";
+import { basePath, documents, utilityPaths } from "../site.config.ts";
 import type { DocumentEntry } from "../app/content/manifest.ts";
 import { markdownHeadings } from "./document-headings.ts";
 
@@ -36,11 +36,12 @@ export function validateInventory(entries:readonly DocumentEntry[],sources:Map<s
 }
 function validateLink(href:string,sourcePath:string,headings:Map<string,Set<string>>) {
   if(/^(https?:|mailto:)/.test(href))return;
-  const normalized=href.startsWith('/docs/')?basePath+href.slice(1):href;
+  const normalized=(href.startsWith('/docs/') || utilityPaths.some(path => href === `/${path}/`))?basePath+href.slice(1):href;
   const url=new URL(normalized,`https://docs.local${basePath}${sourcePath}/`);
   assert(url.pathname.startsWith(basePath),`Link escapes base: ${href}`);
   const path=url.pathname.slice(basePath.length).replace(/\/$/,'');
   if(path==='') {if(url.hash)assert(['product-preview','playground','capabilities','developer-experience','architecture','getting-started','project-status','main','hero-title'].includes(url.hash.slice(1)),`Broken home anchor: ${href}`);return;}
+  if(utilityPaths.some(utility => utility === path) && !url.hash) return;
   assert(headings.has(path),`Broken internal documentation link from ${sourcePath}: ${href}`);
   if(url.hash)assert(headings.get(path)!.has(decodeURIComponent(url.hash.slice(1))),`Broken heading anchor from ${sourcePath}: ${href}`);
 }
@@ -59,6 +60,7 @@ export async function validateSources(){
 }
 export async function validateOutput(){
   const sources=await validateSources();
+  for(const path of utilityPaths) await readFile(`build/client/${path}/index.html`);
   const pages=new Map<string,string>();
   for(const doc of documents){
     const html=await readFile(`build/client/${doc.path}/index.html`,'utf8');
@@ -66,8 +68,6 @@ export async function validateOutput(){
     assert(html.includes(doc.title),`Missing rendered title: ${doc.path}`);
     const article=html.match(/<article[^>]*>([\s\S]*?)<\/article>/)?.[1]??'';
     assert(article.includes(doc.description),`Missing prerendered article description: ${doc.path}`);
-    assert(html.includes(`Source baseline <code>${backendRevision.slice(0, 7)}</code>`),`Missing source baseline: ${doc.path}`);
-    assert(html.includes(`href="${basePath}docs/project/development-status/#runtime-evidence"`),`Missing verification status link: ${doc.path}`);
     const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]));
     for(const heading of markdownHeadings(sources.get(doc.slug)!))assert(ids.has(heading.id),`Missing rendered anchor ${doc.path}#${heading.id}`);
     pages.set(doc.path,html);

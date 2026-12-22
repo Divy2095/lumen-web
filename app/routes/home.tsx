@@ -1,71 +1,73 @@
 import { Link } from "react-router";
-import { ArrowRight, ArrowUpRight, FileVideo, FileJson, Image as ImageIcon } from "lucide-react";
-import { backendRevision, docsPath, githubUrl } from "../../site.config";
+import { ArrowRight } from "lucide-react";
+import { docsPath } from "../../site.config";
+import AnimatedContent from "../ui/react-bits/AnimatedContent";
+import { WorkspaceCard } from "../dashboard/ui";
 import { CodeBlock } from "../components";
 import { Playground } from "../product/playground";
 import { ProductPreview } from "../product/preview";
 import { Architecture } from "../product/architecture";
 import ApiExample from "../product/api-example.mdx";
 import "../product/landing.css";
+import "../product/contact-sheet.css";
 
 export function meta() {
   return [
     { title: "Lumen — Video processing, through an API." },
-    { name: "description", content: "An early-development, API-first video-processing platform. Register MP4 uploads, extract metadata and generate JPEG thumbnails with background workers." },
+    { name: "description", content: "Process video through an API. Upload MP4s, extract metadata, generate thumbnails, and create smaller renditions." },
   ];
-}
-
-function HeroSchematic() {
-  return <figure className="hero-schematic" aria-label="MP4 processing model"><div className="schematic-heading"><span className="technical-label">Processing model</span><span>MP4 in. Useful output out.</span></div>
-    <div className="schematic-source"><FileVideo size={27} strokeWidth={1.5} aria-hidden="true" /><div><strong>source.mp4</strong><span>Registered · validated · stored</span></div><span className="file-type">MP4</span></div>
-    <div className="schematic-route"><code>API</code><span aria-hidden="true" /><code>Queue</code><span aria-hidden="true" /><code>Workers</code></div>
-    <div className="schematic-outputs"><div><FileJson size={21} strokeWidth={1.5} aria-hidden="true" /><strong>Metadata</strong><span>FFprobe → PostgreSQL</span></div><div><ImageIcon size={21} strokeWidth={1.5} aria-hidden="true" /><strong>JPEG thumbnail</strong><span>FFmpeg → local storage</span></div></div>
-    <figcaption>Conceptual flow. Outputs have independent processing states.</figcaption>
-  </figure>;
 }
 
 function Capabilities() {
   return <section className="landing-section capabilities-section" id="capabilities" aria-labelledby="capabilities-title">
-    <div className="section-heading"><div><p className="section-index">02 / Core capabilities</p><h2 id="capabilities-title">The essential work,<br />behind one API.</h2></div><p>A focused starting point for developers building video into their products. Each capability below is grounded in committed source.</p></div>
-    <div className="capability-row"><span className="capability-number">01</span><h3>Authenticate the intent.</h3><div><p>Register media with a project API key. Receive an asset-specific, single-use upload token that is separate from your project credentials.</p><span className="technical-label">Project ownership · Expiring upload tokens</span></div></div>
-    <div className="capability-row"><span className="capability-number">02</span><h3>Ingest the source.</h3><div><p>Stream MP4 bytes with a matching declared size. Validate the upload and store the source file before scheduling processing work.</p><span className="technical-label">MP4 only · Maximum 100 MiB · Raw binary upload</span></div></div>
-    <div className="capability-row"><span className="capability-number">03</span><h3>Let workers process it.</h3><div><p>BullMQ dispatches background jobs. FFprobe extracts metadata for internal persistence; FFmpeg generates a JPEG thumbnail for authenticated retrieval.</p><span className="technical-label">Independent jobs · Asset and thumbnail state</span></div></div>
+    <div className="section-heading"><div><h2 id="capabilities-title">The essential work,<br />behind one API.</h2></div><p>Project credentials authorize registration. A separate upload token authorizes the transfer.</p></div>
+    <div className="capability-row"><h3>Register the video</h3><div><p>Register media with a project API key. Receive an asset-specific, single-use upload token that is separate from your project credentials.</p></div></div>
+    <div className="capability-row"><h3>Upload the MP4</h3><div><p>Stream MP4 bytes with a matching declared size. Validate the upload and store the source file before scheduling processing work.</p></div></div>
+    <div className="capability-row"><h3>Retrieve outputs</h3><div><p>BullMQ dispatches background jobs. FFprobe extracts metadata for internal persistence; FFmpeg generates a JPEG thumbnail for authenticated retrieval.</p></div></div>
     <p className="capability-footnote">Workers can also create smaller MP4s. See <Link to="/docs/api/get-rendition/">rendition downloads</Link> for supported profiles and output states.</p>
   </section>;
 }
 
 function DeveloperExperience() {
   return <section className="landing-section developer-section" id="developer-experience" aria-labelledby="developer-title">
-    <div className="section-heading"><div><p className="section-index">03 / Developer experience</p><h2 id="developer-title">Two steps.<br />Two different credentials.</h2></div><p>First, your application registers the upload. Then the file is sent using its own upload token. Your project key stays on your server.</p></div>
-    <ApiExample components={{ pre: CodeBlock }} />
+    <div className="section-heading"><div><h2 id="developer-title">Two steps.<br />Two different credentials.</h2></div><p>First, your application registers the upload. Then the file is sent using its own upload token. Your project key stays on your server.</p></div>
+    <WorkspaceCard><div className="api-workflow-card"><ApiExample components={{ pre: CodeBlock }} /></div></WorkspaceCard>
     <p className="source-note">These examples use placeholders. Follow the <Link to="/docs/getting-started/first-upload/">first upload walkthrough</Link> to run the requests against your local API.</p>
   </section>;
 }
 
 function GettingStarted() {
   return <section className="landing-section getting-started-section" id="getting-started" aria-labelledby="getting-started-title">
-    <div><p className="section-index">05 / Getting started</p><h2 id="getting-started-title">Start with the source.</h2><p>Explore the code and documentation before running Lumen locally. Bring PostgreSQL, Redis and FFmpeg/FFprobe; run the API, publisher and workers separately.</p>
-      <div className="landing-actions"><Link to={docsPath} className="button button-primary">Open documentation<ArrowRight size={16} aria-hidden="true" /></Link><a href={githubUrl} className="text-link">Explore the repository<ArrowUpRight size={14} aria-hidden="true" /></a></div>
+    <div><h2 id="getting-started-title">Send your first video.</h2><p>Set up the API, create a project, and send your first MP4.</p>
+      <div className="landing-actions"><Link to={docsPath} className="button button-primary">Open documentation<ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link to="/dashboard/" className="button button-secondary">Open dashboard</Link></div>
     </div>
-    <aside className="project-status" id="project-status" aria-labelledby="project-status-title">
-      <span className="technical-label">Project status</span>
-      <h3 id="project-status-title">Early development</h3>
-      <p>The docs cover local setup, API keys, and file processing. The playground needs your own running API and Clerk configuration.</p>
-      <Link to="/docs/project/development-status/" className="text-link">Read the development status<ArrowUpRight size={13} aria-hidden="true" /></Link>
-      <p>Backend source: <a href={`${githubUrl}/tree/${backendRevision}`}><code>{backendRevision.slice(0, 7)}</code></a></p>
-    </aside>
   </section>;
 }
 
 export default function Home() {
-  return <div className="landing-page">
-    <section className="landing-hero" aria-labelledby="hero-title"><div className="hero-copy"><a href="#project-status" className="development-link"><span aria-hidden="true" />Early development<ArrowUpRight size={13} aria-hidden="true" /></a>
-      <h1 id="hero-title">Video processing,<br />through an API.</h1>
-      <p className="hero-description">Register and upload MP4 video. Extract metadata and generate JPEG thumbnails with background workers.</p>
-      <div className="landing-actions"><Link to={docsPath} className="button button-primary">Get Started<ArrowRight size={16} aria-hidden="true" /></Link><a href={githubUrl} className="button button-secondary">GitHub<ArrowUpRight size={15} aria-hidden="true" /></a></div>
-      <p className="hero-footnote">Open source. API-first. Built for developers.</p>
-    </div><HeroSchematic /></section>
+  return <div className="landing-page contact-landing">
+    <section className="contact-hero" aria-labelledby="hero-title">
+      <div className="contact-intro">
+        <h1 id="hero-title">Video processing through an API.</h1>
+        <p>Upload an MP4. Extract metadata, generate a thumbnail, and request smaller MP4 renditions.</p>
+        <div className="landing-actions">
+          <Link to={docsPath} className="button button-primary">Read the docs</Link>
+          <a href="#playground" className="button button-secondary">Open the playground</a>
+        </div>
+      </div>
+      <ProductPreview />
+    </section>
     <nav className="landing-section-nav" aria-label="On this page"><a href="#product-preview">Example outputs</a><a href="#capabilities">Capabilities</a><a href="#developer-experience">API workflow</a><a href="#architecture">Architecture</a><a href="#getting-started">Get started</a></nav>
-    <ProductPreview /><Capabilities /><Playground /><DeveloperExperience /><Architecture /><GettingStarted />
+    <HomeReveal><Capabilities /></HomeReveal>
+    <HomeReveal><Playground /></HomeReveal>
+    <HomeReveal><DeveloperExperience /></HomeReveal>
+    <HomeReveal><Architecture /></HomeReveal>
+    <HomeReveal><GettingStarted /></HomeReveal>
   </div>;
+}
+
+function HomeReveal({ children }: { children: React.ReactNode }) {
+  return <AnimatedContent className="home-reveal" animateOpacity={false} distance={38}
+    threshold={0.17} duration={0.65}>{children}</AnimatedContent>;
 }

@@ -1,3 +1,4 @@
+import { chooseTheme } from "./theme-helper";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { basePath } from "../site.config";
@@ -9,13 +10,15 @@ const mp4 = {
 test.beforeEach(async ({ page }) => {
   await page.goto(basePath);
 });
-test("selection, replacement, removal and honest unconfigured prompt", async ({
+test("one file action and processing only with a valid selection", async ({
   page,
 }) => {
   const section = page.locator("#playground");
-  const input = section.getByLabel("Choose an MP4 video");
+  const input = section.getByLabel("MP4 file");
   const process = section.getByRole("button", { name: "Process video" });
-  await expect(process).toBeDisabled();
+  const choose = section.getByRole("button", { name: "Choose video" });
+  await expect(process).toHaveCount(0);
+  await expect(choose).toBeVisible();
   await input.setInputFiles(mp4);
   await expect(section.getByText(/clip.mp4 ·/)).toBeVisible();
   await expect(process).toBeEnabled();
@@ -24,6 +27,7 @@ test("selection, replacement, removal and honest unconfigured prompt", async ({
     name: "Ready to process your video?",
   });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Selected profiles: 360p, 480p, 720p, 1080p")).toBeVisible();
   await expect(dialog.getByText(/Clerk is not configured/)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
@@ -31,16 +35,16 @@ test("selection, replacement, removal and honest unconfigured prompt", async ({
   await process.click();
   await dialog.getByRole("button", { name: "Not now" }).click();
   await expect(process).toBeFocused();
-  const picker = page.waitForEvent("filechooser");
-  await section.getByRole("button", { name: "Replace video" }).click();
-  await (await picker).setFiles({ ...mp4, name: "replacement.mp4" });
-  await expect(section.getByText(/replacement.mp4 ·/)).toBeVisible();
+  await expect(choose).toHaveCount(0);
+  await expect(section.getByRole("button", { name: "Replace video" })).toHaveCount(0);
   await section.getByRole("button", { name: "Remove video" }).click();
-  await expect(process).toBeDisabled();
-  await expect(input).toBeFocused();
-  const keyboardPicker = page.waitForEvent("filechooser");
-  await page.keyboard.press("Enter");
-  await (await keyboardPicker).setFiles(mp4);
+  await expect(process).toHaveCount(0);
+  await expect(choose).toBeFocused();
+  const [keyboardPicker] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    choose.press("Space"),
+  ]);
+  await keyboardPicker.setFiles(mp4);
   await expect(process).toBeEnabled();
 });
 for (const [name, file, message] of [
@@ -59,12 +63,12 @@ for (const [name, file, message] of [
   test(`${name} file rejected and valid replacement clears error`, async ({
     page,
   }) => {
-    const input = page.getByLabel("Choose an MP4 video");
+    const input = page.getByLabel("MP4 file");
     await input.setInputFiles(file);
     await expect(page.locator("#video-error")).toContainText(message);
     await expect(
       page.getByRole("button", { name: "Process video" }),
-    ).toBeDisabled();
+    ).toHaveCount(0);
     await input.setInputFiles(mp4);
     await expect(page.locator("#video-error")).toBeEmpty();
     await expect(
@@ -86,6 +90,12 @@ test("drop accepts one file, rejects multiple, and prevents outside navigation",
   await expect(zone).toHaveAttribute("data-dragging", "true");
   await zone.dispatchEvent("drop", { dataTransfer: transfer });
   await expect(page.getByText(/drop.mp4 ·/)).toBeVisible();
+  await page.evaluate(data => {
+    data.items.clear();
+    data.items.add(new File(["y"], "replacement.mp4", { type: "video/mp4" }));
+  }, transfer);
+  await zone.dispatchEvent("drop", { dataTransfer: transfer });
+  await expect(page.getByText(/replacement.mp4 ·/)).toBeVisible();
   await page.evaluate(
     (data) =>
       data.items.add(new File(["y"], "second.mp4", { type: "video/mp4" })),
@@ -93,6 +103,7 @@ test("drop accepts one file, rejects multiple, and prevents outside navigation",
   );
   await zone.dispatchEvent("drop", { dataTransfer: transfer });
   await expect(page.locator("#video-error")).toContainText("one MP4");
+  await expect(page.getByText(/replacement.mp4 ·/)).toBeVisible();
   expect(
     await page.evaluate(
       (data) =>
@@ -111,18 +122,18 @@ test("drop accepts one file, rejects multiple, and prevents outside navigation",
 test("playground reflows and supports theme, focus trap and accessibility", async ({
   page,
 }) => {
-  const toggle = page.getByRole("checkbox", { name: "Enable video transcoding" });
-  await expect(toggle).not.toBeChecked();
-  await toggle.focus();
-  await page.keyboard.press("Space");
+  await page.getByLabel("MP4 file").setInputFiles(mp4);
+  await page.getByText("Rendition settings", { exact: true }).press("Space");
   const group = page.getByRole("group", { name: "Transcoding profiles" });
-  await expect(group.getByText(/maximum bounding boxes/)).toBeVisible();
+  await expect(group.getByText(/maximum dimensions/)).toBeVisible();
   await page.keyboard.press("Tab");
   const low = group.getByRole("checkbox", { name: "360p (max 640 × 360)" });
   await expect(low).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(low).toBeChecked();
-  await group.getByRole("checkbox", { name: "1080p (max 1920 × 1080)" }).check();
+  await expect(low).not.toBeChecked();
+  await low.check();
+  await group.getByRole("checkbox", { name: /^480p/ }).uncheck();
+  await group.getByRole("checkbox", { name: /^720p/ }).uncheck();
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -131,7 +142,6 @@ test("playground reflows and supports theme, focus trap and accessibility", asyn
       ),
     ).toBe(true);
   }
-  await page.getByLabel("Choose an MP4 video").setInputFiles(mp4);
   await page.getByRole("button", { name: "Process video" }).click();
   const dialog = page.getByRole("dialog", {
     name: "Ready to process your video?",
@@ -144,7 +154,7 @@ test("playground reflows and supports theme, focus trap and accessibility", asyn
   await expect(dialog.getByText("Selected profiles: 360p, 1080p")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.keyboard.press("Escape");
-  await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
+  await chooseTheme(page, "dark");
   expect(
     (await new AxeBuilder({ page }).include("#playground").analyze())
       .violations,

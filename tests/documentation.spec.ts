@@ -1,3 +1,4 @@
+import { chooseTheme } from "./theme-helper";
 import { test,expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { basePath,documents } from '../site.config';
@@ -71,7 +72,7 @@ test('reference tables and long documentation reflow on mobile and both themes',
   await expect(page.locator('#local-storage-only')).toBeVisible();
  await page.goto(basePath+'docs/api/register-media/');
  for(const theme of ['light','dark']){
-  await page.getByRole('combobox',{name:'Theme'}).selectOption(theme);
+  await chooseTheme(page, theme);
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze()).violations).toEqual([]);
  }
 });
