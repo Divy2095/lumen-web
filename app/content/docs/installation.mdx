@@ -1,44 +1,94 @@
-# Installation and configuration
+# Node.js quickstart
 
-Install Lumen’s backend dependencies and configure your local environment.
+Register, upload, and process your first MP4 with the Lumen Node.js SDK.
 
-## Install dependencies
+## Install the SDK
 
-After installing the [prerequisites](/docs/getting-started/prerequisites/), run these commands from your Lumen backend directory:
+The SDK is a local alpha for Node.js 24 or later and uses ES modules. From a Lumen backend checkout that includes the SDK, build a local npm package:
 
 ```bash
-npm ci
-cp .env.example .env
+npm pack ./sdk/node
+```
+
+In your application, install the resulting tarball.
+
+```bash
+npm install /path/to/lumen-media-node-0.1.0-alpha.1.tgz
 ```
 
 ## Prepare the environment
 
-Edit `.env` in the backend checkout. For a fresh local database, set both `POSTGRES_PASSWORD` and `PGPASSWORD` to the same password. For an existing database, use its current password; changing the file does not rotate it. Set `HOST=127.0.0.1` to keep the API on your machine.
+Set these variables on your application server. You need a running Lumen API and a [project API key](/docs/getting-started/credentials/). Output polling requires a backend that returns `output_status` in the media response.
 
-```dotenv
-HOST=127.0.0.1
-POSTGRES_DB=lumen
-POSTGRES_USER=lumen
-POSTGRES_PASSWORD=<choose-a-local-password>
-PGHOST=127.0.0.1
-PGPORT=5432
-PGDATABASE=lumen
-PGUSER=lumen
-PGPASSWORD=<same-local-password>
-REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
-REDIS_PASSWORD=
+```bash
+export LUMEN_ORIGIN=http://127.0.0.1:3000
+export LUMEN_API_KEY='<project-key>'
 ```
 
-Replace the angle-bracket values in the file. Keep `.env` out of Git; the backend npm scripts load it for you.
+## JavaScript
 
-## Configuration reference
+Save this example as `process-video.mjs`. Use an MP4 up to 100 MiB.
 
-<div className="docs-table" tabIndex={0} role="region" aria-label="Scrollable reference table">
-<table>
-<thead><tr><th scope="col">Setting</th><th scope="col">Default / requirement</th></tr></thead>
-<tbody><tr><td><code>HOST</code> / <code>PORT</code></td><td>API: 0.0.0.0 / 3000; port must be an integer 1–65535.</td></tr><tr><td><code>PGHOST</code> / <code>PGPORT</code></td><td>127.0.0.1 / 5432; validated port.</td></tr><tr><td><code>PGDATABASE</code> / <code>PGUSER</code></td><td>lumen / lumen.</td></tr><tr><td><code>PGPASSWORD</code></td><td>Required by the application pool; no application default.</td></tr><tr><td><code>REDIS_HOST</code> / <code>REDIS_PORT</code></td><td>127.0.0.1 / 6379; validated port.</td></tr><tr><td><code>REDIS_PASSWORD</code> / <code>REDIS_DB</code></td><td>Optional password and optional non-negative database number.</td></tr><tr><td><code>STORAGE_BASE_DIR</code></td><td>storage, resolved relative to the process working directory.</td></tr><tr><td><code>STORAGE_MAX_UPLOAD_DURATION_MS</code></td><td>900000 (15 minutes).</td></tr><tr><td><code>STORAGE_INACTIVITY_TIMEOUT_MS</code></td><td>30000 (30 seconds).</td></tr><tr><td>Maximum upload / token lifetime</td><td>104857600 bytes (100 MiB) / 3600 seconds; fixed constants, not environment settings.</td></tr></tbody>
-</table>
-</div>
+```javascript
+import { stat } from "node:fs/promises";
+import { basename } from "node:path";
+import { LumenClient } from "@lumen-media/node";
 
-Leave `REDIS_PASSWORD` empty with the included Compose service. If you run a separate Redis instance with authentication, configure the client to match. Next, [start PostgreSQL and Redis and apply migrations](/docs/getting-started/infrastructure/).
+const [file] = process.argv.slice(2);
+const { LUMEN_ORIGIN, LUMEN_API_KEY } = process.env;
+if (!file || !LUMEN_ORIGIN || !LUMEN_API_KEY) {
+  throw new Error("Set the origin and project key, then pass an MP4 path.");
+}
+
+const lumen = new LumenClient({ baseUrl: LUMEN_ORIGIN, apiKey: LUMEN_API_KEY });
+const upload = await lumen.registerMedia({
+  original_filename: basename(file),
+  mime_type: "video/mp4",
+  file_size_bytes: (await stat(file)).size,
+}, { signal: AbortSignal.timeout(10000) });
+console.log("Asset:", upload.id);
+await lumen.uploadMedia(upload, file, { signal: AbortSignal.timeout(120000) });
+const result = await lumen.waitForOutput(upload.id, { kind: "thumbnail" });
+if (result.state !== "ready") throw new Error(`Thumbnail: ${result.state}`);
+await lumen.downloadThumbnail(upload.id, "thumbnail.jpg", { signal: AbortSignal.timeout(30000) });
+```
+
+```bash
+node process-video.mjs video.mp4
+```
+
+## TypeScript
+
+Save this example as `process-video.mts`. Include Node.js type declarations in your TypeScript project.
+
+```typescript
+import { stat } from "node:fs/promises";
+import { basename } from "node:path";
+import { LumenClient, type MediaOutput, type RegisterMediaInput } from "@lumen-media/node";
+
+const [file] = process.argv.slice(2);
+const { LUMEN_ORIGIN, LUMEN_API_KEY } = process.env;
+if (!file || !LUMEN_ORIGIN || !LUMEN_API_KEY) {
+  throw new Error("Set the origin and project key, then pass an MP4 path.");
+}
+
+const lumen = new LumenClient({ baseUrl: LUMEN_ORIGIN, apiKey: LUMEN_API_KEY });
+const input: RegisterMediaInput = {
+  original_filename: basename(file),
+  mime_type: "video/mp4",
+  file_size_bytes: (await stat(file)).size,
+};
+const upload = await lumen.registerMedia(input, { signal: AbortSignal.timeout(10000) });
+console.log("Asset:", upload.id);
+await lumen.uploadMedia(upload, file, { signal: AbortSignal.timeout(120000) });
+const target: MediaOutput = { kind: "thumbnail" };
+const result = await lumen.waitForOutput(upload.id, target);
+if (result.state !== "ready") throw new Error(`Thumbnail: ${result.state}`);
+await lumen.downloadThumbnail(upload.id, "typescript-thumbnail.jpg", { signal: AbortSignal.timeout(30000) });
+```
+
+```bash
+node process-video.mts video.mp4
+```
+
+Continue to the [SDK reference](/docs/sdk/node/) for MP4 renditions, streaming destinations, and recovery. For direct HTTP calls, see the [cURL walkthrough](/docs/getting-started/first-upload/).

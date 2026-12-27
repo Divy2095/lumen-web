@@ -1,0 +1,20 @@
+```typescript
+import { stat } from "node:fs/promises";
+import { basename } from "node:path";
+import { LumenClient, type RegisterMediaInput } from "@lumen-media/node";
+
+export async function processVideo(file: string, config: { baseUrl: string; apiKey: string }) {
+  const lumen = new LumenClient(config);
+
+  // Register with your server-side project key.
+  const input: RegisterMediaInput = {
+    original_filename: basename(file),
+    mime_type: "video/mp4",
+    file_size_bytes: (await stat(file)).size,
+  };
+  const upload = await lumen.registerMedia(input);
+  // Upload with the single-use token in the registration.
+  await lumen.uploadMedia(upload, file);
+  return lumen.waitForOutput(upload.id, { kind: "thumbnail" });
+}
+```

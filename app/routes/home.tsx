@@ -2,12 +2,10 @@ import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { docsPath } from "../../site.config";
 import AnimatedContent from "../ui/react-bits/AnimatedContent";
-import { WorkspaceCard } from "../dashboard/ui";
-import { CodeBlock } from "../components";
 import { Playground } from "../product/playground";
 import { ProductPreview } from "../product/preview";
 import { Architecture } from "../product/architecture";
-import ApiExample from "../product/api-example.mdx";
+import { DeveloperIntegration } from "../product/developer-integration";
 import "../product/landing.css";
 import "../product/contact-sheet.css";
 
@@ -25,14 +23,6 @@ function Capabilities() {
     <div className="capability-row"><h3>Upload the MP4</h3><div><p>Stream MP4 bytes with a matching declared size. Validate the upload and store the source file before scheduling processing work.</p></div></div>
     <div className="capability-row"><h3>Retrieve outputs</h3><div><p>BullMQ dispatches background jobs. FFprobe extracts metadata for internal persistence; FFmpeg generates a JPEG thumbnail for authenticated retrieval.</p></div></div>
     <p className="capability-footnote">Workers can also create smaller MP4s. See <Link to="/docs/api/get-rendition/">rendition downloads</Link> for supported profiles and output states.</p>
-  </section>;
-}
-
-function DeveloperExperience() {
-  return <section className="landing-section developer-section" id="developer-experience" aria-labelledby="developer-title">
-    <div className="section-heading"><div><h2 id="developer-title">Two steps.<br />Two different credentials.</h2></div><p>First, your application registers the upload. Then the file is sent using its own upload token. Your project key stays on your server.</p></div>
-    <WorkspaceCard><div className="api-workflow-card"><ApiExample components={{ pre: CodeBlock }} /></div></WorkspaceCard>
-    <p className="source-note">These examples use placeholders. Follow the <Link to="/docs/getting-started/first-upload/">first upload walkthrough</Link> to run the requests against your local API.</p>
   </section>;
 }
 
@@ -58,10 +48,10 @@ export default function Home() {
       </div>
       <ProductPreview />
     </section>
-    <nav className="landing-section-nav" aria-label="On this page"><a href="#product-preview">Example outputs</a><a href="#capabilities">Capabilities</a><a href="#developer-experience">API workflow</a><a href="#architecture">Architecture</a><a href="#getting-started">Get started</a></nav>
+    <nav className="landing-section-nav" aria-label="On this page"><a href="#product-preview">Example outputs</a><a href="#capabilities">Capabilities</a><a href="#developer-experience">SDK demo</a><a href="#architecture">Processing pipeline</a><a href="#getting-started">Get started</a></nav>
     <HomeReveal><Capabilities /></HomeReveal>
     <HomeReveal><Playground /></HomeReveal>
-    <HomeReveal><DeveloperExperience /></HomeReveal>
+    <HomeReveal><DeveloperIntegration /></HomeReveal>
     <HomeReveal><Architecture /></HomeReveal>
     <HomeReveal><GettingStarted /></HomeReveal>
   </div>;

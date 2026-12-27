@@ -4,7 +4,7 @@ Use the symptom to decide which process or request to check first.
 
 ## API does not start
 
-Check the startup log. If PostgreSQL rejects the connection, verify that `PGPASSWORD` matches the password already set on the database. If the API cannot open storage, check that its process can access `STORAGE_BASE_DIR`. See [local configuration](/docs/getting-started/installation/#prepare-the-environment).
+Check that the configured origin points to a running Lumen API. If you do not operate the service, ask its operator to check readiness.
 
 ## Database ready, processing idle
 
@@ -26,4 +26,4 @@ If the database becomes unreachable after file commit, the source preserves the 
 
 ## Report a problem
 
-Include the commit, failing route or process, error, and steps to reproduce. Remove keys, tokens, private media, connection strings, and sensitive paths. See [contributing](/docs/project/contributing/).
+Include the API or SDK version, failing route, asset ID when available, and error code. Remove keys, tokens, private media, connection strings, and sensitive paths.

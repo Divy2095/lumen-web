@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { normalizeStaticOutput } from "./finalize-static.ts";
-import { basePath, documents, utilityPaths } from "../site.config.ts";
+import { allDocuments as documents, basePath, utilityPaths } from "../site.config.ts";
 
 test("Pages normalization replaces SPA shell, preserves assets/404, and removes only generated intermediate trees", async () => {
   const temp = await mkdtemp(join(tmpdir(), "lumen-normalize-"));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { documents } from '../site.config.ts';
+import { allDocuments as documents } from '../site.config.ts';
 import { readFile } from 'node:fs/promises';
 import { validateInventory,validateSources } from './validate-docs.ts';
 import { markdownHeadings } from './document-headings.ts';

@@ -154,7 +154,7 @@ test("mobile global and documentation menus close, restore focus and navigate", 
     exact: true,
   });
   await expect(
-    docsDialog.getByRole("link", { name: "Installation and configuration" }),
+    docsDialog.getByRole("link", { name: "Node.js quickstart" }),
   ).toHaveAttribute("aria-current", "page");
   await docsDialog.getByRole("link", { name: "Processing lifecycle" }).click();
   await expect(page).toHaveURL(processing);

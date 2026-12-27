@@ -1,19 +1,13 @@
 # Overview
 
-Lumen is a video-processing API you run alongside your application.
-
-## What Lumen does
-
-Your server registers an MP4 with a project API key. The client sends the file with the single-use upload token returned at registration. After the upload, workers extract metadata, generate a JPEG thumbnail, and can create smaller MP4 renditions.
+Use Lumen to process MP4 uploads, generate thumbnails, and create smaller renditions.
 
 ## Start here
 
-1. [Install the backend](/docs/getting-started/installation/) and [start the API and workers](/docs/getting-started/running/).
-2. [Create a project and issue a key](/docs/getting-started/credentials/).
-3. [Upload an MP4 and download its thumbnail](/docs/getting-started/first-upload/).
+1. [Create a project and API key](/docs/getting-started/credentials/).
+2. [Process a video with Node.js](/docs/getting-started/installation/) or [call the HTTP API](/docs/getting-started/first-upload/).
+3. Use the [SDK reference](/docs/sdk/node/) or the [HTTP registration reference](/docs/api/register-media/) to add Lumen to your application.
 
-Already integrating? Open the [registration reference](/docs/api/register-media/) or check [what each processing status means](/docs/guides/processing/).
+## How processing works
 
-## Current boundaries
-
-The browser playground connects to a configured Lumen API. See [playground setup](/docs/project/development-status/) to get started.
+Register an MP4 with a project key, stream its bytes with the single-use upload token, and check the output you need. The original can be accepted before a thumbnail or rendition has finished. See the [processing lifecycle](/docs/guides/processing/) for these states.

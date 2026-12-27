@@ -3,6 +3,20 @@ import { test,expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { basePath,documents } from '../site.config';
 
+test('obsolete documentation redirects and the SDK pages appear in search', async ({ page, request }) => {
+ const retired = `${basePath}docs/project/roadmap/`;
+ const response = await request.get(retired);
+ expect(await response.text()).toContain(`url=${basePath}docs/`);
+ await page.goto(retired);
+ await expect(page).toHaveURL(`${basePath}docs/`);
+ await expect(page.locator('.docs-sidebar').getByRole('link', { name: 'Roadmap', exact: true })).toHaveCount(0);
+ await page.getByRole('button', { name: 'Search documentation', exact: true }).click();
+ const search = page.getByRole('dialog').getByRole('searchbox');
+ await search.fill('Node.js SDK reference');
+ await search.press('Enter');
+ await expect(page.getByRole('dialog').getByRole('link', { name: /Node\.js SDK reference/ })).toBeVisible();
+});
+
 test('Pagefind search covers every published documentation URL',async({page})=>{
  await page.goto(basePath+'docs/');
  const queries=documents.map(doc=>({title:doc.title,url:basePath+doc.path+'/'}));

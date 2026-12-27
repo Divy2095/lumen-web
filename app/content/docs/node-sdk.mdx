@@ -1,0 +1,30 @@
+# Node.js SDK reference
+
+Reference for the Lumen Node.js client, streaming methods, output polling, and error recovery.
+
+## Client setup
+
+Create a `LumenClient({ baseUrl, apiKey })` on your Node.js server. See the [quickstart](/docs/getting-started/installation/) for local alpha installation and JavaScript and TypeScript examples.
+
+## Methods
+
+| Method | Behavior |
+| --- | --- |
+| `registerMedia(input, options)` | Registers an MP4 and returns the asset ID plus its upload credential. |
+| `uploadMedia(registration, source, options)` | Streams a file path or a Node Readable with an explicit byte length. |
+| `getMedia(id, options)` | Fetches the original upload state and any reported output states. |
+| `waitForOutput(id, target, options)` | Polls a specific thumbnail or rendition until a terminal outcome. |
+| `downloadThumbnail(id, destination, options)` | Streams a JPEG to a path or a Writable. |
+| `downloadRendition(id, profile, destination, options)` | Streams an MP4 rendition to a path or a Writable. |
+
+Every method accepts an optional `AbortSignal` through `options.signal`. A path destination must support hard links. A successful download does not overwrite an existing file. A Writable can hold partial bytes after an interrupted download.
+
+## Wait for an output
+
+Use `{ kind: "thumbnail" }` or `{ kind: "rendition", profile: "360p" }`. The waiter defaults to a 180-second deadline and a one-second poll interval. A successful wait returns `ready`, `failed`, `skipped`, or `unknown`. `pending` continues waiting. A profile can be skipped when the source already fits its maximum dimensions.
+
+## Recover from errors
+
+Check `LumenError.code` to distinguish `outcome_unknown`, `wait_timeout`, `cancelled`, `unsupported_backend`, and HTTP failures. When an upload is unconfirmed, use the asset ID in `error.details.assetId` to check the existing asset. Registration may end without returning an ID. The SDK does not automatically repeat either write.
+
+When a wait times out, check the same asset again later. A backend that does not expose `output_status` cannot support the waiter. Use the [HTTP reference](/docs/api/get-media/) for the asset response.

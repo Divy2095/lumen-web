@@ -71,7 +71,7 @@ test("MDX hydrates with copy, highlighting, anchors, history and client navigati
     .click();
   await expect(page.getByRole("status").first()).toHaveText("Copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    "npm ci",
+    "npm pack ./sdk/node",
   );
   const theme = page.getByRole("button", { name: "Dark theme", exact: true });
   await chooseTheme(page, "light");

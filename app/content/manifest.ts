@@ -1,17 +1,17 @@
 // Ordered content inventory: routes, navigation, source provenance and checks.
 export type DocumentEntry = {
   slug: string; path: string; file: string; title: string; group: string;
-  description: string; sources: readonly string[]; endpoint?: string;
+  description: string; sources: readonly string[]; endpoint?: string; redirectTo?: string;
 };
 export const backendRevision = "7becbbf61c6a57bf11eeb1dd19a83276a4972e06";
-export const documents: readonly DocumentEntry[] = [
+export const allDocuments: readonly DocumentEntry[] = [
   {
     "slug": "overview",
     "path": "docs",
     "file": "routes/docs/overview.tsx",
     "title": "Overview",
     "group": "Introduction",
-    "description": "Lumen is a video-processing API you run alongside your application.",
+    "description": "Use Lumen to process MP4 uploads, generate thumbnails, and create smaller renditions.",
     "sources": [
       "src/modules/media/media.route.ts",
       "src/modules/media/media.service.ts",
@@ -39,6 +39,7 @@ export const documents: readonly DocumentEntry[] = [
   },
   {
     "slug": "architecture",
+    "redirectTo": "docs/guides/processing",
     "path": "docs/introduction/architecture",
     "file": "routes/docs/architecture.tsx",
     "title": "System architecture",
@@ -57,6 +58,7 @@ export const documents: readonly DocumentEntry[] = [
   },
   {
     "slug": "prerequisites",
+    "redirectTo": "docs/getting-started/installation",
     "path": "docs/getting-started/prerequisites",
     "file": "routes/docs/prerequisites.tsx",
     "title": "Prerequisites",
@@ -73,20 +75,18 @@ export const documents: readonly DocumentEntry[] = [
     "slug": "installation",
     "path": "docs/getting-started/installation",
     "file": "routes/docs/installation.tsx",
-    "title": "Installation and configuration",
+    "title": "Node.js quickstart",
     "group": "Getting started",
-    "description": "Install Lumen’s backend dependencies and configure your local environment.",
+    "description": "Register, upload, and process your first MP4 with the Lumen Node.js SDK.",
     "sources": [
-      "package.json",
-      ".env.example",
-      "src/server.ts",
-      "src/database/pool.ts",
-      "src/config/redis.ts",
-      "src/config/storage.ts"
+      "sdk/node/README.md",
+      "sdk/node/examples/process-video.mjs",
+      "sdk/node/examples/process-video.mts"
     ]
   },
   {
     "slug": "infrastructure",
+    "redirectTo": "docs/getting-started/installation",
     "path": "docs/getting-started/infrastructure",
     "file": "routes/docs/infrastructure.tsx",
     "title": "Infrastructure and migrations",
@@ -104,6 +104,7 @@ export const documents: readonly DocumentEntry[] = [
   },
   {
     "slug": "running",
+    "redirectTo": "docs/getting-started/installation",
     "path": "docs/getting-started/running",
     "file": "routes/docs/running.tsx",
     "title": "Running the API and workers",
@@ -123,11 +124,10 @@ export const documents: readonly DocumentEntry[] = [
     "file": "routes/docs/credentials.tsx",
     "title": "Create a project and API key",
     "group": "Getting started",
-    "description": "Use the backend operator CLI to create a project and issue its first API key.",
+    "description": "Create a Lumen project and issue a server-side project API key.",
     "sources": [
-      "src/modules/auth/provisioning.cli.ts",
-      "src/modules/auth/provisioning.service.ts",
-      "docs/developer-onboarding.md"
+      "docs/developer-dashboard.md",
+      "src/modules/browser/dashboard.route.ts"
     ]
   },
   {
@@ -145,6 +145,15 @@ export const documents: readonly DocumentEntry[] = [
       "src/modules/auth/auth.service.ts",
       "src/config/storage.ts"
     ]
+  },
+  {
+    "slug": "node-sdk",
+    "path": "docs/sdk/node",
+    "file": "routes/docs/node-sdk.tsx",
+    "title": "Node.js SDK reference",
+    "group": "SDK",
+    "description": "Reference for the Lumen Node.js client, streaming methods, output polling, and error recovery.",
+    "sources": ["sdk/node/src/index.ts", "sdk/node/src/types.ts", "docs/media-api.openapi.yaml"]
   },
   {
     "slug": "api-keys",
@@ -407,7 +416,7 @@ export const documents: readonly DocumentEntry[] = [
     "path": "docs/project/development-status",
     "file": "routes/docs/status.tsx",
     "title": "Playground setup",
-    "group": "Project",
+    "group": "Guides",
     "description": "Connect the playground to your Lumen API and sign in to process an MP4.",
     "sources": [
       "src/modules/media/media.route.ts",
@@ -424,6 +433,7 @@ export const documents: readonly DocumentEntry[] = [
   },
   {
     "slug": "roadmap",
+    "redirectTo": "docs",
     "path": "docs/project/roadmap",
     "file": "routes/docs/roadmap.tsx",
     "title": "Roadmap",
@@ -437,6 +447,7 @@ export const documents: readonly DocumentEntry[] = [
   },
   {
     "slug": "contributing",
+    "redirectTo": "docs/guides/troubleshooting",
     "path": "docs/project/contributing",
     "file": "routes/docs/contributing.tsx",
     "title": "Troubleshooting requests",
@@ -450,6 +461,7 @@ export const documents: readonly DocumentEntry[] = [
   },
   {
     "slug": "stack",
+    "redirectTo": "docs/guides/processing",
     "path": "docs/project/technology-stack",
     "file": "routes/docs/stack.tsx",
     "title": "Technology stack",
@@ -481,3 +493,4 @@ export const documents: readonly DocumentEntry[] = [
     ]
   }
 ];
+export const documents = allDocuments.filter(doc => !doc.redirectTo);

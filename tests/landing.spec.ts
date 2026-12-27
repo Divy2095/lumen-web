@@ -35,38 +35,12 @@ test("landing content and verified examples are prerendered and readable without
   await expect(
     page.getByRole("link", { name: "rendition downloads" }),
   ).toHaveAttribute("href", `${basePath}docs/api/get-rendition/`);
-  await page
-    .getByText("201 response · illustrative values", { exact: true })
-    .click();
-  const responseText = await page.locator(".api-response pre").textContent();
-  const response = JSON.parse(responseText!);
-  expect(Object.keys(response).sort()).toEqual(
-    [
-      "id",
-      "project_id",
-      "status",
-      "original_filename",
-      "mime_type",
-      "file_size_bytes",
-      "uploaded_bytes",
-      "upload_token",
-      "upload_url",
-      "upload_expires_at",
-      "created_at",
-    ].sort(),
-  );
-  expect(response.status).toBe("uploading");
-  expect(response.uploaded_bytes).toBe(0);
-  expect(response.upload_url).toBe("/v1/media/<asset-id>/upload");
-  const requests = await page
-    .locator(".api-step-code > .code-block pre")
-    .allTextContents();
-  expect(requests[0]).toContain("$LUMEN_ORIGIN/v1/media");
-  expect(requests[0]).toContain("Authorization: Bearer $LUMEN_API_KEY");
-  expect(requests[0]).toContain("file_size_bytes");
-  expect(requests[1]).toContain("Authorization: Bearer $UPLOAD_TOKEN");
-  expect(requests[1]).toContain("Content-Length: $FILE_SIZE");
-  expect(requests[1]).toContain('--data-binary "@$FILE"');
+  const snippet = page.locator("#developer-experience pre");
+  for (const text of ["@lumen-media/node", "registerMedia", "uploadMedia", "waitForOutput"])
+    await expect(snippet).toContainText(text);
+  await expect(snippet).not.toContainText("curl");
+  await expect(page.locator(".processing-graph")).toHaveAttribute("data-phase", "static");
+  await expect(page.getByRole("list", { name: "Metadata and rendition branch" })).toContainText("Renditions");
   await expect(page.locator("#product-preview")).toContainText(
     "Sample footage from MDN",
   );
@@ -90,6 +64,30 @@ test("API workflow reveals on scroll without changing its content", async ({ pag
   await section.evaluate(element => element.scrollIntoView({ block: "start" }));
   await expect(section).toHaveCSS("transform", "none");
   await expect(page.locator(".api-workflow-card")).not.toHaveCSS("padding-top", "0px");
+});
+
+test("homepage processing runs on entry, loops, and respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.goto(basePath);
+  const graph = page.locator(".processing-graph");
+  await expect(graph).toHaveAttribute("data-phase", "static");
+  await graph.scrollIntoViewIfNeeded();
+  await expect(graph).toHaveAttribute("data-phase", "0");
+  await page.clock.runFor(1200);
+  await expect(graph).toHaveAttribute("data-phase", "0");
+  await page.clock.runFor(3600);
+  await expect(graph).toHaveAttribute("data-phase", "3");
+  await expect(graph.locator('[data-state="running"] h3')).toHaveText(["Thumbnail", "Metadata"]);
+  await page.clock.runFor(2200);
+  await expect(graph.locator('[data-state="running"] h3')).toHaveText(["Renditions"]);
+  await page.clock.runFor(2300);
+  await expect(graph.locator('[data-state="complete"]')).toHaveCount(6);
+  await page.clock.runFor(3200);
+  await expect(graph).toHaveAttribute("data-phase", "0");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(graph).toHaveAttribute("data-phase", "static");
+  await expect(graph.getByRole("heading", { name: "Renditions", exact: true })).toBeVisible();
 });
 
 test("pipeline play/pause/replay preserves independent states and never calls an API", async ({
@@ -168,7 +166,7 @@ test("reduced motion offers the complete static flow and keyboard activation wor
   ]);
 });
 
-test("landing reflows, supports both themes and copyable API commands", async ({
+test("landing reflows, supports both themes and copies the selected SDK example", async ({
   page,
   context,
 }) => {
@@ -176,14 +174,16 @@ test("landing reflows, supports both themes and copyable API commands", async ({
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(basePath);
-  await page
-    .locator(".api-step-code")
-    .first()
-    .getByRole("button", { name: "Copy code" })
-    .click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    "Authorization: Bearer $LUMEN_API_KEY",
-  );
+  const demo = page.locator("#developer-experience");
+  const javaScript = demo.getByRole("radio", { name: "JavaScript", exact: true });
+  const typeScript = demo.getByRole("radio", { name: "TypeScript", exact: true });
+  await expect(javaScript).toBeChecked();
+  await javaScript.press("ArrowRight");
+  await expect(typeScript).toBeChecked();
+  await demo.getByRole("button", { name: "Copy code" }).click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("const input: RegisterMediaInput");
+  expect(copied).toContain('from "@lumen-media/node"');
   for (const width of [320, 375, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -210,9 +210,7 @@ test("landing has no automated accessibility violations on desktop/mobile in bot
   page,
 }) => {
   await page.goto(basePath);
-  await page
-    .getByText("201 response · illustrative values", { exact: true })
-    .click();
+  await page.getByRole("radio", { name: "TypeScript", exact: true }).click();
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const theme of ["light", "dark"]) {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { basePath, documents, utilityPaths } from "../site.config.ts";
+import { allDocuments, basePath, documents, utilityPaths } from "../site.config.ts";
 import type { DocumentEntry } from "../app/content/manifest.ts";
 import { markdownHeadings } from "./document-headings.ts";
 
@@ -50,8 +50,8 @@ export async function validateSources(){
   const sources=new Map<string,string>();
   for(const file of await readdir('app/content/docs')){assert(file.endsWith('.mdx'),`Unexpected content file: ${file}`);sources.set(file.slice(0,-4),await readFile(`app/content/docs/${file}`,'utf8'));}
   const files=new Set((await readdir('app/routes/docs')).map(file=>`routes/docs/${file}`));
-  validateInventory(documents,sources,files);
-  for(const doc of documents){
+  validateInventory(allDocuments,sources,files);
+  for(const doc of allDocuments){
     const module=await readFile(`app/${doc.file}`,'utf8');
     assert(module.includes(`content/docs/${doc.slug}.mdx`),`Route imports wrong document: ${doc.path}`);
     assert(module.includes(doc.title),`Route metadata missing title: ${doc.path}`);
@@ -61,6 +61,11 @@ export async function validateSources(){
 export async function validateOutput(){
   const sources=await validateSources();
   for(const path of utilityPaths) await readFile(`build/client/${path}/index.html`);
+  for(const doc of allDocuments.filter(doc=>doc.redirectTo)) {
+    assert(documents.some(destination=>destination.path===doc.redirectTo),`Invalid redirect: ${doc.path}`);
+    const html=await readFile(`build/client/${doc.path}/index.html`,'utf8');
+    assert(html.includes(`url=${basePath}${doc.redirectTo}/`),`Missing redirect: ${doc.path}`);
+  }
   const pages=new Map<string,string>();
   for(const doc of documents){
     const html=await readFile(`build/client/${doc.path}/index.html`,'utf8');

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatches } from "react-router";
 import { ArrowLeft, ArrowRight, ChevronRight, List } from "lucide-react";
-import { documents, docsPath } from "../../site.config";
+import { allDocuments, basePath, documents, docsPath } from "../../site.config";
 import { Button } from "../ui/button";
 import { Modal } from "../ui/modal";
 
@@ -41,7 +41,16 @@ export default function DocsLayout() {
     media.addEventListener("change", close);
     return () => media.removeEventListener("change", close);
   }, []);
-  if (!doc) return <Outlet />;
+  if (!doc) {
+    const retired = allDocuments.find(entry => pathname.replace(/\/$/, "").endsWith(`/${entry.path}`));
+    if (!retired?.redirectTo) return <Outlet />;
+    const destination = `${basePath}${retired.redirectTo}/`;
+    return <div className="docs-container" data-pagefind-ignore="all">
+      <meta httpEquiv="refresh" content={`0; url=${destination}`} />
+      <meta name="robots" content="noindex" />
+      <p>This page has moved. <Link to={`/${retired.redirectTo}/`}>Continue to the documentation</Link>.</p>
+    </div>;
+  }
   const contents = <ul>{headings.map(heading => <li key={heading.id} className={heading.level === 3 ? "toc-nested" : undefined}><a href={`#${heading.id}`}>{heading.title}</a></li>)}</ul>;
   return <div className="docs-container">
     <div className="docs-mobile-bar"><Button variant="ghost" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}><List size={16} aria-hidden="true" />Documentation menu</Button><span>{doc.group}</span></div>
