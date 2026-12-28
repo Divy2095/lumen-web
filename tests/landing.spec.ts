@@ -206,6 +206,38 @@ test("landing reflows, supports both themes and copies the selected SDK example"
   expect(errors).toEqual([]);
 });
 
+test("landing SDK snippet has no automated accessibility violations in both languages and themes", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(basePath);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const demo = page.locator("#developer-experience");
+  await demo.scrollIntoViewIfNeeded();
+  await expect(demo).toBeVisible();
+  for (const [label, ariaLabel] of [
+    ["JavaScript", "javascript code"],
+    ["TypeScript", "TypeScript code"],
+  ] as const) {
+    const radio = demo.getByRole("radio", { name: label, exact: true });
+    if (!(await radio.isChecked())) await radio.click();
+    await expect(radio).toBeChecked();
+    await expect(demo.locator(`pre.shiki[aria-label="${ariaLabel}"]`)).toBeVisible();
+    for (const theme of ["light", "dark"]) {
+      await chooseTheme(page, theme);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include("#developer-experience")
+            .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+            .analyze()
+        ).violations,
+        `${label} (${theme})`,
+      ).toEqual([]);
+    }
+  }
+});
+
 test("landing has no automated accessibility violations on desktop/mobile in both themes", async ({
   page,
 }) => {
