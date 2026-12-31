@@ -91,7 +91,8 @@
   to { background-color: transparent; transform: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .integration-snippet[data-changed="true"] .line:is(:nth-child(3), :nth-child(5), :nth-child(6), :nth-child(9), :nth-child(13), :nth-child(14)) {
+  .integration-snippet[data-changed="diff"] .line:is(:nth-child(3), :nth-child(5), :nth-child(6), :nth-child(9), :nth-child(13), :nth-child(14)),
+  .integration-snippet[data-changed="all"] .line:not(:empty) {
     display: inline-block;
     animation: code-line-change 300ms ease-out;
   }
