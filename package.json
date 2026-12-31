@@ -13,6 +13,9 @@
     "test": "node scripts/finalize-static.test.ts && node scripts/documentation.test.ts && node scripts/dashboard-browser.test.ts && npm run test:playground && playwright test",
     "test:playground": "node scripts/playground.test.ts && node scripts/playground-browser.test.ts",
     "check:docs": "node scripts/validate-docs.ts output",
+    "cf:assemble": "node scripts/cloudflare-pages.ts assemble",
+    "cf:verify": "node scripts/cloudflare-pages.ts verify",
+    "test:cf": "node scripts/cloudflare-pages.test.ts",
     "validate": "npm run typecheck && npm run build && npm test",
     "check:clerk": "node scripts/check-clerk.ts"
   },

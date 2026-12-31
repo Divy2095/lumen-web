@@ -1,0 +1,84 @@
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: cloudflare-pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-deploy:
+    name: Build, verify, and deploy static site
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Verify Node.js version constraint
+        run: >-
+          node -e "const [maj, min, pat] = process.versions.node.split('.').map(Number);
+          if (maj !== 24 || min < 22 || (min === 22 && pat < 1)) {
+          throw new Error('Node >=24.22.1 <25 required, got ' + process.versions.node);
+          }"
+
+      - name: Install dependencies from lockfile
+        run: npm ci
+
+      - name: Typecheck and build static site
+        env:
+          VITE_LUMEN_API_BASE_URL: ${{ vars.VITE_LUMEN_API_BASE_URL || '' }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY || '' }}
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Assemble and smoke-verify Cloudflare Pages artifact
+        run: |
+          npm run cf:assemble
+          npm run cf:verify
+          npm run test:cf
+
+      - name: Check Cloudflare deployment configuration
+        id: deploy-config
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          HAS_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT != '' }}
+        run: |
+          if [ "$HAS_API_TOKEN" = "true" ] && [ "$HAS_ACCOUNT_ID" = "true" ] && [ "$HAS_PROJECT" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Cloudflare Pages deploy: configure CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_PAGES_PROJECT."
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        if: >-
+          steps.deploy-config.outputs.ready == 'true' &&
+          github.ref == 'refs/heads/main' &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist/cloudflare-pages --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
