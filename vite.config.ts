@@ -10,7 +10,7 @@ import { devSearch } from "./scripts/dev-search.ts";
 const highlighting = {
   themes: { light: "github-light", dark: "github-dark" },
   colorReplacements: { "github-light": { "#e36209": "#b34900" } },
-  langs: ["typescript", "javascript", "bash", "json"],
+  langs: ["typescript", "javascript", "python", "bash", "json"],
   transformers: [{ pre(node) { node.properties["data-language"] = this.options.lang; } }],
 } satisfies RehypeShikiOptions;
 

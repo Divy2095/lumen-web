@@ -177,13 +177,37 @@ test("landing reflows, supports both themes and copies the selected SDK example"
   const demo = page.locator("#developer-experience");
   const javaScript = demo.getByRole("radio", { name: "JavaScript", exact: true });
   const typeScript = demo.getByRole("radio", { name: "TypeScript", exact: true });
+  const python = demo.getByRole("radio", { name: "Python", exact: true });
   await expect(javaScript).toBeChecked();
+  await expect(demo.locator(".integration-header")).toContainText("Node.js SDK");
   await javaScript.press("ArrowRight");
   await expect(typeScript).toBeChecked();
   await demo.getByRole("button", { name: "Copy code" }).click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("const input: RegisterMediaInput");
   expect(copied).toContain('from "@lumen-media/node"');
+  await typeScript.press("ArrowRight");
+  await expect(python).toBeChecked();
+  await expect(demo.locator(".integration-header")).toContainText("Python SDK");
+  await expect(demo.locator(".source-note")).toContainText("PYTHONPATH=sdk/python/src");
+  await expect(demo.getByRole("link", { name: "sdk/python on GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/Divy2095/Lumen/tree/main/sdk/python",
+  );
+  await expect(demo.getByRole("link", { name: "Open the Node.js quickstart" })).toHaveAttribute(
+    "href",
+    `${basePath}docs/getting-started/installation/`,
+  );
+  await demo.getByRole("button", { name: "Copy code" }).click();
+  const copiedPython = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copiedPython).toContain("from lumen_media import LumenClient, RegisterMediaInput, ThumbnailTarget");
+  expect(copiedPython).toContain("lumen.register_media");
+  expect(copiedPython).toContain("lumen.upload_media");
+  expect(copiedPython).toContain("lumen.wait_for_output");
+  await python.press("Home");
+  await expect(javaScript).toBeChecked();
+  await python.click();
+  await expect(python).toBeChecked();
   for (const width of [320, 375, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -206,7 +230,7 @@ test("landing reflows, supports both themes and copies the selected SDK example"
   expect(errors).toEqual([]);
 });
 
-test("landing SDK snippet has no automated accessibility violations in both languages and themes", async ({
+test("landing SDK snippet has no automated accessibility violations in all languages and themes", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -218,6 +242,7 @@ test("landing SDK snippet has no automated accessibility violations in both lang
   for (const [label, ariaLabel] of [
     ["JavaScript", "javascript code"],
     ["TypeScript", "TypeScript code"],
+    ["Python", "python code"],
   ] as const) {
     const radio = demo.getByRole("radio", { name: label, exact: true });
     if (!(await radio.isChecked())) await radio.click();
